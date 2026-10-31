@@ -26,7 +26,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun upsertExercise(ex: Exercise) = update { d ->
         val exists = d.exercises.any { it.id == ex.id }
-        d.copy(exercises = if (exists) d.exercises.map { if (it.id == ex.id) ex else it } else d.exercises + ex)
+        val updated = d.copy(exercises = if (exists) d.exercises.map { if (it.id == ex.id) ex else it } else d.exercises + ex)
+        // Targets are fixed when a workout starts; refresh them if this exercise is in today's workout.
+        val s = updated.activeSession ?: return@update updated
+        updated.copy(
+            activeSession = s.copy(
+                entries = s.entries.map { if (it.exerciseId == ex.id) it.copy(target = Progression.target(updated, ex)) else it },
+            ),
+        )
     }
 
     fun deleteExercise(id: String) = update { d ->

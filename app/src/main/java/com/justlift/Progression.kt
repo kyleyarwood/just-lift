@@ -94,16 +94,18 @@ object Progression {
             )
         }
 
-        if (reps.min() < ex.minReps) {
+        // Only the first set says whether the weight is too heavy; later sets dropping off is fatigue,
+        // handled below by building reps at the same weight.
+        if (reps.first() < ex.minReps) {
             val prev = hist.getOrNull(hist.size - 2)
-            val missedTwice = prev != null && prev.topWeight == w && prev.workSets.minOf { it.reps } < ex.minReps
+            val missedTwice = prev != null && prev.topWeight == w && prev.workSets.first().reps < ex.minReps
             if (missedTwice && w - ex.increment > 0) {
                 return Target(
                     roundTo(w - ex.increment, ex.increment), ex.minReps,
                     "Below ${ex.minReps} reps two sessions running: dropping ${fmt(ex.increment)} lb",
                 )
             }
-            return Target(w, ex.minReps, "Fell short of ${ex.minReps} last time: same weight, get all sets to ${ex.minReps}")
+            return Target(w, ex.minReps, "First set fell short of ${ex.minReps} last time: same weight, aim for ${ex.minReps}")
         }
 
         val easy = rirs.isNotEmpty() && rirs.average() >= 3

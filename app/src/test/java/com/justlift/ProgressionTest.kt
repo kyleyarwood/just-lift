@@ -125,4 +125,13 @@ class ProgressionTest {
         assertEquals(130.0, t.weight)
         assertEquals(8, t.reps)
     }
+
+    @Test fun lateSetFatigueBuildsRepsInsteadOfDropping() {
+        val legs = Exercise(name = "Leg Press", minReps = 12, maxReps = 15, increment = 10.0)
+        val fade = { at: Long -> session(at, entry(legs, sets(270.0, 15, 13, 11, at = at))) }
+        val d = AppData(exercises = listOf(legs), sessions = listOf(fade(now - 6 * day), fade(now - 3 * day)))
+        val t = Progression.target(d, legs, now)
+        assertEquals(270.0, t.weight)
+        assertEquals(12, t.reps)
+    }
 }

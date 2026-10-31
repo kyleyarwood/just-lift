@@ -310,7 +310,7 @@ private fun SetLogger(
 ) {
     val defaultWeight = entry.sets.lastOrNull()?.weight ?: entry.target.weight
     var weight by remember(key) { mutableStateOf(defaultWeight?.let { fmt(it) } ?: "") }
-    var reps by remember(key) { mutableStateOf(entry.target.reps.toString()) }
+    var reps by remember(key, entry.target.reps) { mutableStateOf(entry.target.reps.toString()) }
     var rir by remember(key, entry.sets.size) { mutableStateOf<Int?>(null) }
     var deleteIndex by remember { mutableStateOf<Int?>(null) }
     val usesRir = ex.progression == ProgressionType.DOUBLE_RIR
