@@ -1,0 +1,113 @@
+package com.justlift
+
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+fun newId(): String = UUID.randomUUID().toString()
+
+@Serializable
+enum class ProgressionType {
+    /** Rep range (e.g. 8-12). Hit the top on every set -> add weight, reset to bottom. Uses RIR. */
+    DOUBLE_RIR,
+
+    /** Fixed reps every set (e.g. 5x5). Hit them all -> add weight next time. */
+    LINEAR,
+}
+
+@Serializable
+data class Exercise(
+    val id: String = newId(),
+    val name: String,
+    val progression: ProgressionType = ProgressionType.DOUBLE_RIR,
+    /** Double progression rep range. */
+    val minReps: Int = 8,
+    val maxReps: Int = 12,
+    /** Linear progression fixed reps. */
+    val linearReps: Int = 5,
+    /** Smallest weight jump available (lb). */
+    val increment: Double = 5.0,
+    /** Used the first time when there is no history to go on. */
+    val startingWeight: Double? = null,
+    val restSeconds: Int = 120,
+    /** Exercise ids offered first when swapping this one out. */
+    val alternateIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class Slot(
+    val id: String = newId(),
+    val exerciseId: String,
+    val sets: Int = 3,
+)
+
+@Serializable
+data class SplitDay(
+    val id: String = newId(),
+    val name: String,
+    val slots: List<Slot> = emptyList(),
+)
+
+@Serializable
+data class Split(
+    val id: String = newId(),
+    val name: String,
+    val days: List<SplitDay> = emptyList(),
+    val nextDayIndex: Int = 0,
+)
+
+@Serializable
+data class SetLog(
+    val weight: Double,
+    val reps: Int,
+    /** Reps in reserve; null for linear exercises. */
+    val rir: Int? = null,
+    val timestamp: Long = System.currentTimeMillis(),
+)
+
+@Serializable
+data class Target(
+    val weight: Double?,
+    val reps: Int,
+    /** Human-readable reason, e.g. "Hit 12 on all sets last time: +5 lb". */
+    val note: String,
+)
+
+@Serializable
+data class ExerciseEntry(
+    val slotId: String,
+    val exerciseId: String,
+    /** Set when this entry is a replacement for the slot's planned exercise. */
+    val replacedExerciseId: String? = null,
+    val plannedSets: Int,
+    val target: Target,
+    val sets: List<SetLog> = emptyList(),
+    val skipped: Boolean = false,
+)
+
+@Serializable
+data class Session(
+    val id: String = newId(),
+    val splitId: String,
+    val dayIndex: Int,
+    val dayName: String,
+    val startedAt: Long = System.currentTimeMillis(),
+    val endedAt: Long? = null,
+    val entries: List<ExerciseEntry> = emptyList(),
+    /** Index into [entries] of the exercise currently on screen. */
+    val currentIndex: Int = 0,
+    /** Wall-clock time the rest timer ends, if running. */
+    val restEndsAt: Long? = null,
+)
+
+@Serializable
+data class AppData(
+    val exercises: List<Exercise> = emptyList(),
+    val splits: List<Split> = emptyList(),
+    val currentSplitId: String? = null,
+    val sessions: List<Session> = emptyList(),
+    val activeSession: Session? = null,
+) {
+    fun exercise(id: String): Exercise? = exercises.firstOrNull { it.id == id }
+    fun split(id: String?): Split? = splits.firstOrNull { it.id == id }
+    val currentSplit: Split? get() = split(currentSplitId)
+}

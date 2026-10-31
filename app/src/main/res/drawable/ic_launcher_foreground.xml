@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- barbell -->
+    <path android:fillColor="#FFB74D" android:pathData="M30,52h48v4h-48z" />
+    <path android:fillColor="#FFB74D" android:pathData="M32,40h6v28h-6z" />
+    <path android:fillColor="#FFB74D" android:pathData="M70,40h6v28h-6z" />
+    <path android:fillColor="#FFB74D" android:pathData="M25,45h5v18h-5z" />
+    <path android:fillColor="#FFB74D" android:pathData="M78,45h5v18h-5z" />
+</vector>
