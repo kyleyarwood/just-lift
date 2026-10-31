@@ -1,0 +1,89 @@
+package com.justlift
+
+import com.justlift.Progression.DAY_MS
+import com.justlift.Progression.daysBetween
+
+/**
+ * Deload weeks: scheduled every N weeks per split, or pulled earlier when a core lift
+ * has made no progress over two weeks.
+ *
+ * A deload lasts [LENGTH_DAYS] from its first completed workout and covers every workout in that
+ * window: half the sets, ~90% of the weight, bottom of the rep range, 3+ reps in reserve.
+ * Deload sessions are excluded from progression history, so training resumes where it left off.
+ */
+object Deload {
+    const val LENGTH_DAYS = 7
+    const val WEEK_MS = 7 * DAY_MS
+
+    /** "Two weeks ago", with a day of slack for schedules that drift. */
+    const val STALL_WINDOW_DAYS = 13
+
+    /** A core lift only counts toward a stall if it has been trained this recently. */
+    const val RECENT_DAYS = 10
+
+    const val LOAD_FACTOR = 0.9
+
+    data class Stall(val exercise: Exercise, val before: Progression.Performance, val now: Progression.Performance)
+
+    sealed interface Status {
+        /** Normal training. [week] is 1-based within the current block; [every] is the schedule, if any. */
+        data class Training(val week: Int, val every: Int?) : Status
+
+        data class Due(val scheduled: Boolean, val stalls: List<Stall>) : Status {
+            val reason: String
+                get() = if (stalls.isNotEmpty()) {
+                    stalls.joinToString(", ") { it.exercise.name } +
+                        (if (stalls.size == 1) " hasn't" else " haven't") + " improved in 2 weeks"
+                } else {
+                    "Scheduled deload week"
+                }
+        }
+
+        data class Active(val endsAt: Long) : Status
+    }
+
+    fun deloadEndsAt(split: Split): Long? = split.deloadStartedAt?.plus(LENGTH_DAYS * DAY_MS)
+
+    /** When the current training block began: after the last deload/skip, else the split's first workout. */
+    fun blockStart(data: AppData, split: Split): Long? =
+        listOfNotNull(deloadEndsAt(split), split.blockStartedAt).maxOrNull()
+            ?: data.sessions.filter { it.splitId == split.id && !it.deload }.minOfOrNull { it.startedAt }
+
+    fun status(data: AppData, split: Split, now: Long = System.currentTimeMillis()): Status {
+        deloadEndsAt(split)?.let { if (now < it) return Status.Active(it) }
+        val start = blockStart(data, split) ?: return Status.Training(1, split.deloadEveryWeeks)
+        val week = ((now - start) / WEEK_MS).toInt() + 1
+        val every = split.deloadEveryWeeks?.takeIf { it >= 2 }
+        val stalls = stalledCoreLifts(data, split, start, now)
+        val scheduled = every != null && week >= every
+        if (scheduled || stalls.isNotEmpty()) return Status.Due(scheduled, stalls)
+        return Status.Training(week, every)
+    }
+
+    fun coreExerciseIds(split: Split): List<String> =
+        split.days.flatMap { it.slots }.filter { it.core }.map { it.exerciseId }.distinct()
+
+    fun stalledCoreLifts(data: AppData, split: Split, since: Long, now: Long): List<Stall> =
+        coreExerciseIds(split).mapNotNull { id ->
+            val ex = data.exercise(id) ?: return@mapNotNull null
+            val hist = Progression.history(data, id).filter { it.time >= since }
+            val latest = hist.lastOrNull() ?: return@mapNotNull null
+            if (daysBetween(latest.time, now) > RECENT_DAYS) return@mapNotNull null
+            val before = hist.lastOrNull { daysBetween(it.time, latest.time) >= STALL_WINDOW_DAYS } ?: return@mapNotNull null
+            if (score(latest) <= score(before)) Stall(ex, before, latest) else null
+        }
+
+    /**
+     * Average estimated max across every set, so it rewards reps added on later sets
+     * (8/6/5 -> 8/7/6) and compares fairly across weight changes.
+     */
+    fun score(p: Progression.Performance): Double = p.sets.map { Progression.e1rm(it) }.average()
+
+    fun deloadSets(planned: Int): Int = maxOf(1, (planned + 1) / 2)
+
+    fun deloadTarget(ex: Exercise, normal: Target): Target = Target(
+        weight = normal.weight?.let { Progression.floorTo(it * LOAD_FACTOR, ex.increment) },
+        reps = Progression.startReps(ex),
+        note = "Deload: ~90% weight, half the sets. Stop with 3+ reps left; this week is for recovery.",
+    )
+}

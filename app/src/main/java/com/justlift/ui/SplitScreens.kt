@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -83,6 +85,8 @@ fun SplitsScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit, onEdit: (S
 fun SplitEditScreen(data: AppData, vm: AppViewModel, splitId: String?, onBack: () -> Unit) {
     val original = remember { data.split(splitId) ?: Split(name = "", days = listOf(SplitDay(name = "Day 1"))) }
     var split by remember { mutableStateOf(original) }
+    var deloadText by remember { mutableStateOf(original.deloadEveryWeeks?.toString() ?: "") }
+    val deloadEvery = deloadText.toIntOrNull()?.takeIf { it >= 2 }
     var pickerForDay by remember { mutableStateOf<Int?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -97,7 +101,7 @@ fun SplitEditScreen(data: AppData, vm: AppViewModel, splitId: String?, onBack: (
             if (splitId != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete split") }
             TextButton(
                 enabled = split.name.isNotBlank(),
-                onClick = { vm.upsertSplit(split); onBack() },
+                onClick = { vm.upsertSplit(split.copy(deloadEveryWeeks = deloadEvery)); onBack() },
             ) { Text("Save") }
         },
     ) { mod ->
@@ -109,6 +113,21 @@ fun SplitEditScreen(data: AppData, vm: AppViewModel, splitId: String?, onBack: (
                     label = { Text("Split name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                NumberField(
+                    "Deload every N weeks (blank = off)",
+                    deloadText,
+                    { deloadText = it.take(2) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    (deloadEvery?.let { "${it - 1} training weeks, then a deload week. " } ?: "") +
+                        "Star core lifts (★): if one makes no progress for 2 weeks, the deload comes early.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             itemsIndexed(split.days, key = { _, d -> d.id }) { i, day ->
@@ -195,7 +214,21 @@ private fun DayCard(
             day.slots.forEachIndexed { si, slot ->
                 val ex = data.exercise(slot.exerciseId)
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        onChange(day.copy(slots = day.slots.map { if (it.id == slot.id) it.copy(core = !it.core) else it }))
+                    }) {
+                        if (slot.core) {
+                            Icon(Icons.Default.Star, "Core lift", tint = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Icon(Icons.Default.StarBorder, "Mark as core lift")
+                        }
+                    }
                     Text(ex?.name ?: "(deleted)", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    IconButton(onClick = { onChange(day.copy(slots = day.slots.filter { it.id != slot.id })) }) {
+                        Icon(Icons.Default.Close, "Remove")
+                    }
+                }
+                Row(Modifier.padding(start = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = {
                         onChange(day.copy(slots = day.slots.map { if (it.id == slot.id) it.copy(sets = maxOf(1, it.sets - 1)) else it }))
                     }) { Text("−", style = MaterialTheme.typography.titleLarge) }
@@ -210,9 +243,6 @@ private fun DayCard(
                             onChange(day.copy(slots = l))
                         }
                     }, enabled = si > 0) { Icon(Icons.Default.KeyboardArrowUp, "Move up") }
-                    IconButton(onClick = { onChange(day.copy(slots = day.slots.filter { it.id != slot.id })) }) {
-                        Icon(Icons.Default.Close, "Remove")
-                    }
                 }
             }
             TextButton(onClick = onAddExercise) {

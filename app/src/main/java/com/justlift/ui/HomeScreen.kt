@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -33,6 +34,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.justlift.AppData
 import com.justlift.AppViewModel
+import com.justlift.Deload
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -100,6 +105,7 @@ fun HomeScreen(
                         )
                         Text(day.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text("${day.slots.size} exercises")
+                        DeloadBanner(Deload.status(data, split), onSkip = { vm.skipDeload(split.id) })
                         Box {
                             TextButton(onClick = { pickDay = true }) { Text("Do a different day") }
                             DropdownMenu(expanded = pickDay, onDismissRequest = { pickDay = false }) {
@@ -112,7 +118,8 @@ fun HomeScreen(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        BigButton("Start lift") {
+                        val deloadNow = Deload.status(data, split) !is Deload.Status.Training
+                        BigButton(if (deloadNow) "Start deload lift" else "Start lift") {
                             vm.startWorkout(dayIndex)
                             onStartOrResume()
                         }
@@ -136,6 +143,55 @@ fun HomeScreen(
         }
     }
 }
+
+@Composable
+private fun DeloadBanner(status: Deload.Status, onSkip: () -> Unit) {
+    when (status) {
+        is Deload.Status.Training -> status.every?.let { every ->
+            Text(
+                "Training week ${minOf(status.week, every - 1)} of ${every - 1} · deload week $every",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        is Deload.Status.Active -> Card(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Deload week", fontWeight = FontWeight.Bold)
+                Text(
+                    "Lighter workouts until ${SimpleDateFormat("EEE MMM d", Locale.US).format(Date(status.endsAt))}. Half the sets, ~90% weight.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        is Deload.Status.Due -> Card(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(if (status.stalls.isNotEmpty()) "Deload due early" else "Deload week due", fontWeight = FontWeight.Bold)
+                Text(status.reason, style = MaterialTheme.typography.bodySmall)
+                status.stalls.forEach { st ->
+                    Text(
+                        "${st.exercise.name}: ${setsText(st.before)} → ${setsText(st.now)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    "Today's lift will be a deload: half the sets, ~90% weight. It lasts a week.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = onSkip) { Text("Skip deload, keep training") }
+            }
+        }
+    }
+}
+
+private fun setsText(p: com.justlift.Progression.Performance): String =
+    p.sets.joinToString(", ") { "${com.justlift.fmt(it.weight)}×${it.reps}" }
 
 @Composable
 fun BigButton(text: String, onClick: () -> Unit) {

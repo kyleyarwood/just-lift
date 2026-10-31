@@ -38,6 +38,8 @@ data class Slot(
     val id: String = newId(),
     val exerciseId: String,
     val sets: Int = 3,
+    /** Core lifts are watched for stalls; one stalling pulls the next deload earlier. */
+    val core: Boolean = false,
 )
 
 @Serializable
@@ -53,6 +55,12 @@ data class Split(
     val name: String,
     val days: List<SplitDay> = emptyList(),
     val nextDayIndex: Int = 0,
+    /** Every Nth week is a deload; null = no scheduled deloads (stalls can still trigger one). */
+    val deloadEveryWeeks: Int? = null,
+    /** Set when a deload is skipped, restarting the block. */
+    val blockStartedAt: Long? = null,
+    /** Start of the most recent deload week. */
+    val deloadStartedAt: Long? = null,
 )
 
 @Serializable
@@ -97,6 +105,7 @@ data class Session(
     val currentIndex: Int = 0,
     /** Wall-clock time the rest timer ends, if running. */
     val restEndsAt: Long? = null,
+    val deload: Boolean = false,
 )
 
 @Serializable

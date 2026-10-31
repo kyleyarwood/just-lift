@@ -66,27 +66,28 @@ object Templates {
         alts("Leg Curl", "Leg Extension")
         alts("Standing Calf Raise", "Seated Calf Raise")
 
-        fun slot(name: String, sets: Int = 3) = Slot(exerciseId = ex.getValue(name).id, sets = sets)
+        fun slot(name: String, sets: Int = 3, core: Boolean = false) = Slot(exerciseId = ex.getValue(name).id, sets = sets, core = core)
         val split = Split(
             name = "Push / Pull / Legs",
+            deloadEveryWeeks = 5,
             days = listOf(
                 SplitDay(
                     name = "Push",
                     slots = listOf(
-                        slot("Barbell Bench Press"), slot("Overhead Press"), slot("Incline Dumbbell Press"),
+                        slot("Barbell Bench Press", core = true), slot("Overhead Press"), slot("Incline Dumbbell Press"),
                         slot("Cable Lateral Raise"), slot("Triceps Pushdown"),
                     ),
                 ),
                 SplitDay(
                     name = "Pull",
                     slots = listOf(
-                        slot("Barbell Row"), slot("Lat Pulldown"), slot("Face Pull"), slot("Dumbbell Curl"),
+                        slot("Barbell Row", core = true), slot("Lat Pulldown"), slot("Face Pull"), slot("Dumbbell Curl"),
                     ),
                 ),
                 SplitDay(
                     name = "Legs",
                     slots = listOf(
-                        slot("Back Squat"), slot("Romanian Deadlift"), slot("Leg Curl"), slot("Standing Calf Raise"),
+                        slot("Back Squat", core = true), slot("Romanian Deadlift"), slot("Leg Curl"), slot("Standing Calf Raise"),
                     ),
                 ),
             ),

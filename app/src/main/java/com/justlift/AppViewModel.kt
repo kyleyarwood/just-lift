@@ -22,6 +22,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun targetFor(d: AppData, ex: Exercise, deload: Boolean): Target {
+        val normal = Progression.target(d, ex)
+        return if (deload) Deload.deloadTarget(ex, normal) else normal
+    }
+
     // ---- Exercises ----
 
     fun upsertExercise(ex: Exercise) = update { d ->
@@ -31,7 +36,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = updated.activeSession ?: return@update updated
         updated.copy(
             activeSession = s.copy(
-                entries = s.entries.map { if (it.exerciseId == ex.id) it.copy(target = Progression.target(updated, ex)) else it },
+                entries = s.entries.map { if (it.exerciseId == ex.id) it.copy(target = targetFor(updated, ex, s.deload)) else it },
             ),
         )
     }
@@ -77,11 +82,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun startWorkout(dayIndex: Int) = update { d ->
         val split = d.currentSplit ?: return@update d
         val day = split.days.getOrNull(dayIndex) ?: return@update d
+        val deload = Deload.status(d, split) !is Deload.Status.Training
         val entries = day.slots.mapNotNull { slot ->
             val ex = d.exercise(slot.exerciseId) ?: return@mapNotNull null
-            ExerciseEntry(slot.id, ex.id, null, slot.sets, Progression.target(d, ex))
+            val sets = if (deload) Deload.deloadSets(slot.sets) else slot.sets
+            ExerciseEntry(slot.id, ex.id, null, sets, targetFor(d, ex, deload))
         }
-        d.copy(activeSession = Session(splitId = split.id, dayIndex = dayIndex, dayName = day.name, entries = entries))
+        d.copy(activeSession = Session(splitId = split.id, dayIndex = dayIndex, dayName = day.name, entries = entries, deload = deload))
     }
 
     private fun updateSession(f: (Session, AppData) -> Session) = update { d ->
@@ -138,13 +145,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val original = cur.replacedExerciseId ?: cur.exerciseId
         val replacedId = if (original == ex.id) null else original
         if (cur.sets.isEmpty()) {
-            s.updateCurrent { ExerciseEntry(cur.slotId, ex.id, replacedId, cur.plannedSets, Progression.target(d, ex)) }
+            s.updateCurrent { ExerciseEntry(cur.slotId, ex.id, replacedId, cur.plannedSets, targetFor(d, ex, s.deload)) }
         } else {
             // Keep what was already done; remaining sets continue on the replacement.
             val remaining = maxOf(1, cur.plannedSets - cur.sets.size)
             val list = s.entries.toMutableList()
             list[s.currentIndex] = cur.copy(plannedSets = cur.sets.size)
-            list.add(s.currentIndex + 1, ExerciseEntry(cur.slotId, ex.id, replacedId, remaining, Progression.target(d, ex)))
+            list.add(s.currentIndex + 1, ExerciseEntry(cur.slotId, ex.id, replacedId, remaining, targetFor(d, ex, s.deload)))
             s.copy(entries = list, currentIndex = s.currentIndex + 1, restEndsAt = null)
         }
     }
@@ -157,9 +164,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             entries = s.entries.map { if (it.sets.isEmpty()) it.copy(skipped = true) else it },
         )
         val splits = d.splits.map { sp ->
-            if (sp.id == s.splitId && sp.days.isNotEmpty()) sp.copy(nextDayIndex = (s.dayIndex + 1) % sp.days.size) else sp
+            if (sp.id != s.splitId) return@map sp
+            val next = if (sp.days.isNotEmpty()) (s.dayIndex + 1) % sp.days.size else 0
+            // The first completed deload workout starts the deload week.
+            val startsDeload = s.deload && Deload.status(d, sp, s.startedAt) !is Deload.Status.Active
+            sp.copy(nextDayIndex = next, deloadStartedAt = if (startsDeload) s.startedAt else sp.deloadStartedAt)
         }
         d.copy(sessions = d.sessions + done, activeSession = null, splits = splits)
+    }
+
+    /** Not feeling it: restart the training block now instead of deloading. */
+    fun skipDeload(splitId: String) = update { d ->
+        d.copy(splits = d.splits.map { if (it.id == splitId) it.copy(blockStartedAt = System.currentTimeMillis()) else it })
     }
 
     fun discardWorkout() = update { it.copy(activeSession = null) }

@@ -49,7 +49,7 @@ object Progression {
         if (increment <= 0) weight else max(increment, floor(weight / increment + 1e-9) * increment)
 
     fun history(data: AppData, exerciseId: String): List<Performance> =
-        data.sessions.flatMap { s ->
+        data.sessions.filter { !it.deload }.flatMap { s ->
             s.entries
                 .filter { it.exerciseId == exerciseId && !it.skipped && it.sets.isNotEmpty() }
                 .map { Performance(exerciseId, it.sets.first().timestamp, it.plannedSets, it.sets) }

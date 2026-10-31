@@ -84,7 +84,7 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
     var confirmDiscard by remember { mutableStateOf(false) }
 
     ScreenScaffold(
-        title = session.dayName,
+        title = session.dayName + if (session.deload) " · Deload" else "",
         onBack = onBack,
         actions = {
             Box {
@@ -127,7 +127,7 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
 
-            TargetCard(ex, entry)
+            TargetCard(ex, entry, session.deload)
 
             val rest = session.restEndsAt
             if (rest != null) RestTimer(rest, onAdd = { vm.extendRest(30) }, onSkip = { vm.clearRest() })
@@ -183,7 +183,7 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
             title = "Swap ${ex.name} for…",
             all = data.exercises.filter { it.id != ex.id },
             suggested = suggested,
-            subtitle = { targetSummary(data, it) },
+            subtitle = { targetSummary(data, it, session.deload) },
             onCreate = { name ->
                 val new = Exercise(name = name)
                 vm.upsertExercise(new)
@@ -241,8 +241,8 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
     }
 }
 
-private fun targetSummary(data: AppData, ex: Exercise): String {
-    val t = Progression.target(data, ex)
+private fun targetSummary(data: AppData, ex: Exercise, deload: Boolean): String {
+    val t = Progression.target(data, ex).let { if (deload) com.justlift.Deload.deloadTarget(ex, it) else it }
     return t.weight?.let { "Suggested ${fmt(it)} lb × ${t.reps} · ${t.note}" } ?: "New: you'll pick the weight"
 }
 
@@ -273,11 +273,11 @@ private fun ProgressDots(entries: List<ExerciseEntry>, current: Int, onClick: ()
 }
 
 @Composable
-private fun TargetCard(ex: Exercise, entry: ExerciseEntry) {
+private fun TargetCard(ex: Exercise, entry: ExerciseEntry, deload: Boolean) {
     val t = entry.target
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("TARGET", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(if (deload) "DELOAD TARGET" else "TARGET", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     (t.weight ?: entry.sets.firstOrNull()?.weight)?.let { fmt(it) } ?: "?",
@@ -289,7 +289,8 @@ private fun TargetCard(ex: Exercise, entry: ExerciseEntry) {
                 Text("${t.reps}", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             val detail = when (ex.progression) {
-                ProgressionType.DOUBLE_RIR -> "${entry.plannedSets} sets · range ${ex.minReps}–${ex.maxReps} · stop with 1–2 reps left"
+                ProgressionType.DOUBLE_RIR ->
+                    "${entry.plannedSets} sets · range ${ex.minReps}–${ex.maxReps} · stop with ${if (deload) "3+" else "1–2"} reps left"
                 ProgressionType.LINEAR -> "${entry.plannedSets} sets of ${ex.linearReps}"
             }
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)

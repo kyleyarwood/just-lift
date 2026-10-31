@@ -43,7 +43,7 @@ fun HistoryScreen(data: AppData, onBack: () -> Unit, onOpen: (String) -> Unit) {
             items(data.sessions.reversed(), key = { it.id }) { s ->
                 Card(Modifier.fillMaxWidth().clickable { onOpen(s.id) }) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(s.dayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(s.dayName + if (s.deload) " · Deload" else "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(dateFmt.format(Date(s.startedAt)), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val names = s.entries.filter { !it.skipped }.mapNotNull { data.exercise(it.exerciseId)?.name }
                         Text(names.joinToString(", "), style = MaterialTheme.typography.bodySmall)
