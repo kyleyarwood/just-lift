@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.justlift.AppData
 import com.justlift.AppViewModel
+import com.justlift.Deload
+import com.justlift.Exercise
+import com.justlift.Progression
 import com.justlift.fmt
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -64,6 +67,7 @@ fun SessionDetailScreen(data: AppData, vm: AppViewModel, id: String, onBack: () 
         actions = { IconButton(onClick = { confirm = true }) { Icon(Icons.Default.Delete, "Delete workout") } },
     ) { mod ->
         if (s == null) return@ScreenScaffold
+        val deload = data.split(s.splitId)?.let { Deload.status(data, it) !is Deload.Status.Training } ?: false
         LazyColumn(mod.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 val mins = s.endedAt?.let { (it - s.startedAt) / 60000 }
@@ -86,6 +90,7 @@ fun SessionDetailScreen(data: AppData, vm: AppViewModel, id: String, onBack: () 
                         )
                         Text(e.sets.joinToString("   ") { "${fmt(it.weight)}×${it.reps}" + (it.rir?.let { r -> " @$r" } ?: "") })
                     }
+                    data.exercise(e.exerciseId)?.let { ex -> NextTime(data, ex, deload) }
                 }
             }
         }
@@ -96,5 +101,38 @@ fun SessionDetailScreen(data: AppData, vm: AppViewModel, id: String, onBack: () 
             onConfirm = { vm.deleteSession(s.id); onBack() },
             onDismiss = { confirm = false },
         )
+    }
+}
+
+/**
+ * Target for the next time this exercise comes up, on any day or split.
+ * Progression is per exercise, so this reflects the most recent session of it, not necessarily this one.
+ */
+@Composable
+private fun NextTime(data: AppData, ex: Exercise, deload: Boolean) {
+    val t = Progression.target(data, ex)
+    val last = Progression.history(data, ex.id).lastOrNull()
+    Column(Modifier.padding(top = 6.dp)) {
+        Text(
+            "Next time: " + (t.weight?.let { "${fmt(it)} lb × ${t.reps}" } ?: "you pick the weight (${t.reps} reps)"),
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(t.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (last != null) {
+            Text(
+                "Based on your latest ${ex.name}: ${dateFmt.format(Date(last.time))}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (deload) {
+            val d = Deload.deloadTarget(ex, t)
+            Text(
+                "Deload week: " + (d.weight?.let { "${fmt(it)} lb × ${d.reps}" } ?: "${d.reps} reps") + ", half the sets",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
