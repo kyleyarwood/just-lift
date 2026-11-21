@@ -144,6 +144,8 @@ data class AppData(
     val activeSession: Session? = null,
     val gyms: List<Gym> = emptyList(),
     val currentGymId: String? = null,
+    /** Color theme name (see ui.AppTheme); null = default. */
+    val theme: String? = null,
 ) {
     /** Always at least one gym, so data from before gyms existed has a home. */
     val gymList: List<Gym> get() = gyms.ifEmpty { listOf(Gym(DEFAULT_GYM_ID, "My gym")) }

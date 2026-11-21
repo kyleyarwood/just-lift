@@ -53,6 +53,8 @@ fun HomeScreen(
     onImport: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    var pickTheme by remember { mutableStateOf(false) }
+    if (pickTheme) ThemeDialog(AppTheme.from(data.theme), onPick = { vm.setTheme(it.name) }, onDismiss = { pickTheme = false })
     ScreenScaffold(
         title = "Just Lift",
         onBack = null,
@@ -60,6 +62,7 @@ fun HomeScreen(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Theme") }, onClick = { menu = false; pickTheme = true })
                     DropdownMenuItem(text = { Text("Export backup") }, onClick = { menu = false; onExport() })
                     DropdownMenuItem(text = { Text("Import backup") }, onClick = { menu = false; onImport() })
                 }

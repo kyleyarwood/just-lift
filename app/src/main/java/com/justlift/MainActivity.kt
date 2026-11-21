@@ -20,6 +20,7 @@ import com.justlift.ui.ExerciseEditScreen
 import com.justlift.ui.ExercisesScreen
 import com.justlift.ui.HistoryScreen
 import com.justlift.ui.HomeScreen
+import com.justlift.ui.AppTheme
 import com.justlift.ui.JustLiftTheme
 import com.justlift.ui.PreviewScreen
 import com.justlift.ui.VolumeScreen
@@ -48,15 +49,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            JustLiftTheme {
-                Surface(Modifier.fillMaxSize()) { App() }
+            val vm: AppViewModel = viewModel()
+            val data by vm.data.collectAsState()
+            JustLiftTheme(AppTheme.from(data.theme)) {
+                Surface(Modifier.fillMaxSize()) { App(vm) }
             }
         }
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun App(vm: AppViewModel = viewModel()) {
+private fun App(vm: AppViewModel) {
     val data by vm.data.collectAsState()
     val context = LocalContext.current
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }

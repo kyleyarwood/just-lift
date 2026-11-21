@@ -165,6 +165,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Not feeling it: restart the training block now instead of deloading. */
+    fun setTheme(name: String) = update { it.copy(theme = name) }
+
     // ---- Gyms ----
 
     /** Adds a gym, switches to it, and records which exercises are machine/cable (weights differ by gym). */

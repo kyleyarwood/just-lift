@@ -32,7 +32,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,32 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.justlift.Exercise
 import com.justlift.fmt
-
-private val Colors = darkColorScheme(
-    primary = Color(0xFFFFB74D),
-    onPrimary = Color(0xFF2A1800),
-    primaryContainer = Color(0xFF5C3B00),
-    onPrimaryContainer = Color(0xFFFFDDB3),
-    secondaryContainer = Color(0xFF3A3530),
-    onSecondaryContainer = Color(0xFFEDE0D4),
-    background = Color(0xFF000000),
-    surface = Color(0xFF121212),
-    surfaceVariant = Color(0xFF1E1E1E),
-    surfaceContainer = Color(0xFF1A1A1A),
-    surfaceContainerHigh = Color(0xFF222222),
-)
-
-@Composable
-fun JustLiftTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Colors, content = content)
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
