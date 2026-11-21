@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -55,7 +56,7 @@ class ExerciseEditTest {
             val data by vm.data.collectAsState()
             ExerciseEditScreen(data, vm, "ohp", onBack = {})
         }
-        compose.onNode(isToggleable()).performScrollTo().performClick()
+        compose.onNode(isToggleable() and hasText("Separate targets for each day")).performScrollTo().performClick()
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
 
@@ -77,5 +78,19 @@ class ExerciseEditTest {
         val saved = vm.data.value.exercise("bench")!!
         assertEquals(Muscle.CHEST, saved.primaryMuscle)
         assertEquals(listOf(Muscle.SIDE_DELTS), saved.secondaryMuscles)
+    }
+
+    @Test fun machineOrCableToggleIsSaved() {
+        vm.upsertExercise(Exercise(id = "tri", name = "Overhead Cable Triceps Extension"))
+        compose.setContent {
+            val data by vm.data.collectAsState()
+            ExerciseEditScreen(data, vm, "tri", onBack = {})
+        }
+        compose.onNode(isToggleable() and hasText("Machine or cable: weights differ between gyms")).performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+
+        assertEquals(true, vm.data.value.exercise("tri")!!.equipmentVaries)
+        assertEquals(false, vm.data.value.exercise("tri")!!.separateTargetsPerDay)
     }
 }

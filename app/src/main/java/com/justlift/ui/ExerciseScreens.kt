@@ -27,6 +27,8 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material.icons.filled.Check
@@ -51,6 +53,21 @@ import com.justlift.AppViewModel
 import com.justlift.Exercise
 import com.justlift.ProgressionType
 import com.justlift.fmt
+
+/** Whole row toggles (label included), so it's an easy target and reads as one control. */
+@Composable
+private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
 
 @Composable
 private fun MuscleChip(muscle: Muscle, selected: Boolean, onClick: () -> Unit) {
@@ -217,30 +234,18 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Separate targets for each day", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Turn on if you do this at a different point in different workouts (e.g. overhead press after two " +
-                            "other presses on one day, one on another). Each day then progresses from its own history.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = perDay, onCheckedChange = { perDay = it })
-            }
+            SwitchRow(
+                "Separate targets for each day",
+                "Turn on if you do this at a different point in different workouts (e.g. overhead press after two " +
+                    "other presses on one day, one on another). Each day then progresses from its own history.",
+                perDay,
+            ) { perDay = it }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Machine or cable: weights differ between gyms", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Targets only use history from the gym you're at. At a new gym you'll find your weight by feel the first time.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = equipmentVaries, onCheckedChange = { equipmentVaries = it })
-            }
+            SwitchRow(
+                "Machine or cable: weights differ between gyms",
+                "Targets only use history from the gym you're at. At a new gym you'll find your weight by feel the first time.",
+                equipmentVaries,
+            ) { equipmentVaries = it }
 
             SectionLabel("Primary muscle")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
