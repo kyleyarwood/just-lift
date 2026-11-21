@@ -1,0 +1,20 @@
+package com.justlift
+
+/** Builds a day's workout. Shared by Start lift and the preview so they always agree. */
+object Planner {
+    fun targetFor(data: AppData, ex: Exercise, deload: Boolean): Target {
+        val normal = Progression.target(data, ex)
+        return if (deload) Deload.deloadTarget(ex, normal) else normal
+    }
+
+    fun planDay(data: AppData, split: Split, dayIndex: Int): Session? {
+        val day = split.days.getOrNull(dayIndex) ?: return null
+        val deload = Deload.status(data, split) !is Deload.Status.Training
+        val entries = day.slots.mapNotNull { slot ->
+            val ex = data.exercise(slot.exerciseId) ?: return@mapNotNull null
+            val sets = if (deload) Deload.deloadSets(slot.sets) else slot.sets
+            ExerciseEntry(slot.id, ex.id, null, sets, targetFor(data, ex, deload))
+        }
+        return Session(splitId = split.id, dayIndex = dayIndex, dayName = day.name, entries = entries, deload = deload)
+    }
+}

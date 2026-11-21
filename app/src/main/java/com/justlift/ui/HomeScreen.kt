@@ -44,6 +44,7 @@ fun HomeScreen(
     data: AppData,
     vm: AppViewModel,
     onStartOrResume: () -> Unit,
+    onPreview: (Int) -> Unit,
     onSplits: () -> Unit,
     onExercises: () -> Unit,
     onHistory: () -> Unit,
@@ -122,6 +123,9 @@ fun HomeScreen(
                         BigButton(if (deloadNow) "Start deload lift" else "Start lift") {
                             vm.startWorkout(dayIndex)
                             onStartOrResume()
+                        }
+                        OutlinedButton(onClick = { onPreview(dayIndex) }, Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            Text("Preview today's targets")
                         }
                     }
                 }

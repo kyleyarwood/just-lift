@@ -21,6 +21,7 @@ import com.justlift.ui.ExercisesScreen
 import com.justlift.ui.HistoryScreen
 import com.justlift.ui.HomeScreen
 import com.justlift.ui.JustLiftTheme
+import com.justlift.ui.PreviewScreen
 import com.justlift.ui.SessionDetailScreen
 import com.justlift.ui.SplitEditScreen
 import com.justlift.ui.SplitsScreen
@@ -36,6 +37,7 @@ sealed interface Screen {
     data object Exercises : Screen
     data class ExerciseEdit(val id: String?) : Screen
     data object Workout : Screen
+    data class Preview(val dayIndex: Int) : Screen
     data object History : Screen
     data class SessionDetail(val id: String) : Screen
 }
@@ -83,6 +85,7 @@ private fun App(vm: AppViewModel = viewModel()) {
             data = data,
             vm = vm,
             onStartOrResume = { go(Screen.Workout) },
+            onPreview = { go(Screen.Preview(it)) },
             onSplits = { go(Screen.Splits) },
             onExercises = { go(Screen.Exercises) },
             onHistory = { go(Screen.History) },
@@ -97,6 +100,10 @@ private fun App(vm: AppViewModel = viewModel()) {
         Screen.Exercises -> ExercisesScreen(data, onBack = ::back, onEdit = { go(Screen.ExerciseEdit(it)) })
         is Screen.ExerciseEdit -> ExerciseEditScreen(data, vm, screen.id, onBack = ::back)
         Screen.Workout -> WorkoutScreen(data, vm, onBack = ::back)
+        is Screen.Preview -> PreviewScreen(data, vm, screen.dayIndex, onBack = ::back, onStarted = {
+            back()
+            go(Screen.Workout)
+        })
         Screen.History -> HistoryScreen(data, onBack = ::back, onOpen = { go(Screen.SessionDetail(it)) })
         is Screen.SessionDetail -> SessionDetailScreen(data, vm, screen.id, onBack = ::back)
     }
