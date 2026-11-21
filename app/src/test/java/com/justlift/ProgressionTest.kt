@@ -224,4 +224,31 @@ class ProgressionTest {
         val d = AppData(exercises = listOf(row), sessions = listOf(session(now - 2 * day, slotEntry(row, "pull", 95.0, 9, 8, 8, at = now - 2 * day))))
         assertEquals(95.0, Progression.target(d, row, "brand-new-slot", now = now).weight)
     }
+
+    @Test fun setTargetsNeverIncreaseAcrossSets() {
+        // From feedback: 12/12/17 produced 14/13/15. Later sets shouldn't target more than earlier ones.
+        assertEquals(listOf(14, 13, 13), Progression.buildReps(logs(12 to 4, 12 to 2, 15 to 0), maxReps = 15))
+        assertEquals(listOf(8, 8), Progression.buildReps(logs(8 to 1, 8 to 4), maxReps = 12))
+    }
+
+    @Test fun overshootingTheRangeBumpsTheWeight() {
+        // From feedback: leg curls 12/12/17 (range 10-15, last set to failure) -> weight is too light.
+        val curl = Exercise(name = "Leg Curl", minReps = 10, maxReps = 15, increment = 5.0)
+        val at = now - 3 * day
+        val sets = listOf(SetLog(70.0, 12, 4, at), SetLog(70.0, 12, 2, at), SetLog(70.0, 17, 0, at))
+        val d = AppData(exercises = listOf(curl), sessions = listOf(session(at, entry(curl, sets))))
+        val t = Progression.target(d, curl, now = now)
+        // 70 x 17 @0 -> e1RM ~109.7; for 10 reps @2 that's ~78 -> 75 (+1 step).
+        assertEquals(75.0, t.weight)
+        assertEquals(listOf(10, 10, 10), t.planFor(3))
+        assertTrue(t.note.contains("too light"))
+    }
+
+    @Test fun overshootJumpIsCappedAtAboutTenPercent() {
+        // A huge overshoot at a heavy weight shouldn't trust the high-rep estimate fully.
+        val ex = Exercise(name = "Leg Press", minReps = 8, maxReps = 12, increment = 10.0)
+        val at = now - 3 * day
+        val d = AppData(exercises = listOf(ex), sessions = listOf(session(at, entry(ex, listOf(SetLog(300.0, 25, 0, at))))))
+        assertEquals(330.0, Progression.target(d, ex, now = now).weight)
+    }
 }

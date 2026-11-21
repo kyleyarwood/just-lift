@@ -23,6 +23,9 @@ object Progression {
     /** RIR assumed when converting an estimated max back into a working weight. */
     const val TARGET_RIR = 2
 
+    /** Largest weight increase (as a multiplier) after a set overshoots the rep range. */
+    const val MAX_OVERSHOOT_JUMP = 1.10
+
     /** Linear: this many failed sessions in a row at one weight triggers a 10% reset. */
     const val LINEAR_STALL_SESSIONS = 3
 
@@ -106,6 +109,21 @@ object Progression {
         val rirs = work.mapNotNull { it.rir }
         val didAllSets = work.size >= last.plannedSets
 
+        // A set past the top of the range means the weight is too light: size the jump from the strength
+        // that set showed, aiming for the bottom of the range with ~2 reps left.
+        val overshoot = work.filter { it.reps > ex.maxReps }.maxByOrNull { e1rm(it) }
+        if (overshoot != null) {
+            val estimated = floorTo(weightFor(e1rm(overshoot), ex.minReps), ex.increment)
+            // At least one step; at most ~10%, since estimates from very high-rep sets are rough.
+            val ceiling = maxOf(w + ex.increment, floorTo(w * MAX_OVERSHOOT_JUMP, ex.increment))
+            val next = estimated.coerceIn(w + ex.increment, ceiling)
+            return Target(
+                next, ex.minReps,
+                "Got ${overshoot.reps} reps on a set, past your ${ex.maxReps}-rep top: weight's too light, " +
+                    "+${fmt(next - w)} lb, back to ${ex.minReps} reps",
+            )
+        }
+
         if (didAllSets && reps.all { it >= ex.maxReps }) {
             val easy = rirs.isNotEmpty() && rirs.last() >= 3
             val jump = if (easy) 2 * ex.increment else ex.increment
@@ -148,8 +166,8 @@ object Progression {
      * Next session's per-set reps at the same weight, each set judged on its own effort so the
      * first set isn't held back waiting for later ones:
      * - 0–1 reps in reserve: hold (it was already hard), 2–3: +1, 4+: +2. No RIR logged: +1.
-     * - A set that fell below the set before it gets at least +1, but never passes that set's new target,
-     *   so a fading 8/8/5 at RIR 1 becomes 8/8/6.
+     * - A set that fell below the set before it gets at least +1, so a fading 8/8/5 at RIR 1 becomes 8/8/6.
+     * - No set targets more reps than the set before it: fatigue only builds across sets.
      * Capped at the top of the rep range.
      */
     fun buildReps(last: List<SetLog>, maxReps: Int): List<Int> {
@@ -163,7 +181,7 @@ object Progression {
             }
             val fading = i > 0 && set.reps < last[i - 1].reps
             var next = set.reps + if (fading) maxOf(1, byEffort) else byEffort
-            if (fading) next = minOf(next, plan[i - 1])
+            if (i > 0) next = minOf(next, plan[i - 1])
             plan += minOf(maxReps, next)
         }
         return plan
