@@ -32,6 +32,7 @@ object Progression {
         val plannedSets: Int,
         val sets: List<SetLog>,
         val slotId: String? = null,
+        val gymId: String = DEFAULT_GYM_ID,
     ) {
         val topWeight: Double get() = sets.maxOf { it.weight }
         val workSets: List<SetLog> get() = sets.filter { it.weight == topWeight }
@@ -53,24 +54,34 @@ object Progression {
         data.sessions.filter { !it.deload }.flatMap { s ->
             s.entries
                 .filter { it.exerciseId == exerciseId && !it.skipped && it.sets.isNotEmpty() }
-                .map { Performance(exerciseId, it.sets.first().timestamp, it.plannedSets, it.sets, it.slotId) }
+                .map { Performance(exerciseId, it.sets.first().timestamp, it.plannedSets, it.sets, it.slotId, s.gym) }
         }.sortedBy { it.time }
 
     fun startReps(ex: Exercise): Int =
         if (ex.progression == ProgressionType.LINEAR) ex.linearReps else ex.minReps
 
     /**
-     * History that drives this exercise's targets in [slotId]: just that day's slot when the exercise keeps
-     * separate targets per day (falling back to all days until the slot has history of its own).
+     * History that drives this exercise's targets in [slotId] at [gymId]:
+     * - machine/cable exercises only count sessions at that gym (weights don't carry between gyms);
+     * - exercises with separate per-day targets use just that day's slot, falling back to all days
+     *   until the slot has history of its own.
      */
-    fun historyFor(data: AppData, ex: Exercise, slotId: String?): List<Performance> {
-        val all = history(data, ex.id)
-        if (!ex.separateTargetsPerDay || slotId == null) return all
-        return all.filter { it.slotId == slotId }.ifEmpty { all }
+    fun historyFor(data: AppData, ex: Exercise, slotId: String?, gymId: String = data.currentGym.id): List<Performance> {
+        var hist = history(data, ex.id)
+        if (ex.equipmentVaries) hist = hist.filter { it.gymId == gymId }
+        if (!ex.separateTargetsPerDay || slotId == null) return hist
+        return hist.filter { it.slotId == slotId }.ifEmpty { hist }
     }
 
-    fun target(data: AppData, ex: Exercise, slotId: String? = null, now: Long = System.currentTimeMillis()): Target {
-        val hist = historyFor(data, ex, slotId)
+    fun target(
+        data: AppData,
+        ex: Exercise,
+        slotId: String? = null,
+        gymId: String = data.currentGym.id,
+        now: Long = System.currentTimeMillis(),
+    ): Target {
+        val hist = historyFor(data, ex, slotId, gymId)
+        if (hist.isEmpty() && ex.equipmentVaries) newGymTarget(data, ex, slotId, now)?.let { return it }
         val last = hist.lastOrNull()
         if (last != null && daysBetween(last.time, now) < STALE_DAYS) {
             return when (ex.progression) {
@@ -191,6 +202,23 @@ object Progression {
         return Target(w, ex.linearReps, "Missed some reps last time: same weight, get all sets of ${ex.linearReps}")
     }
 
+    /**
+     * First time on this machine at a new gym: the numbers on a different stack mean nothing, so give the
+     * reps you'd be aiming for and describe the effort from your last session elsewhere instead of a weight.
+     */
+    private fun newGymTarget(data: AppData, ex: Exercise, slotId: String?, now: Long): Target? {
+        val elsewhere = history(data, ex.id).lastOrNull() ?: return null
+        val asThere = target(data, ex, slotId, elsewhere.gymId, now)
+        val best = elsewhere.sets.maxBy { e1rm(it) }
+        val reps = asThere.planFor(maxOf(1, asThere.setReps.size)).first()
+        return Target(
+            null, reps,
+            "New gym: this equipment won't match your old one. Find a weight you can do for $reps reps with ~2 left in the tank " +
+                "(at ${data.gymName(elsewhere.gymId)} that was ${fmt(best.weight)} lb × ${best.reps}).",
+            asThere.setReps,
+        )
+    }
+
     /** Fraction to ease off after time away from an exercise. */
     fun detrainingFactor(daysOff: Long): Double = when {
         daysOff < STALE_DAYS -> 1.0
@@ -233,7 +261,7 @@ object Progression {
 
         val candidates = relatedIds(data, ex).mapNotNull { rid ->
             val other = data.exercise(rid) ?: return@mapNotNull null
-            val rHist = history(data, rid)
+            val rHist = historyFor(data, other, null)
             val rLatest = rHist.lastOrNull() ?: return@mapNotNull null
             if (rLatest.time <= lastOwn.time) return@mapNotNull null
             // Most recent moment both were trained close together.

@@ -38,7 +38,15 @@ data class Exercise(
     val separateTargetsPerDay: Boolean = false,
     val primaryMuscle: Muscle? = null,
     val secondaryMuscles: List<Muscle> = emptyList(),
+    /** Machine/cable: the same number means different resistance at different gyms. */
+    val equipmentVaries: Boolean = false,
 )
+
+@Serializable
+data class Gym(val id: String = newId(), val name: String)
+
+/** Workouts logged before gyms existed belong to this gym. */
+const val DEFAULT_GYM_ID = "default"
 
 @Serializable
 data class Slot(
@@ -121,7 +129,11 @@ data class Session(
     /** Wall-clock time the rest timer ends, if running. */
     val restEndsAt: Long? = null,
     val deload: Boolean = false,
-)
+    /** Null for workouts logged before gyms existed: see [DEFAULT_GYM_ID]. */
+    val gymId: String? = null,
+) {
+    val gym: String get() = gymId ?: DEFAULT_GYM_ID
+}
 
 @Serializable
 data class AppData(
@@ -130,7 +142,13 @@ data class AppData(
     val currentSplitId: String? = null,
     val sessions: List<Session> = emptyList(),
     val activeSession: Session? = null,
+    val gyms: List<Gym> = emptyList(),
+    val currentGymId: String? = null,
 ) {
+    /** Always at least one gym, so data from before gyms existed has a home. */
+    val gymList: List<Gym> get() = gyms.ifEmpty { listOf(Gym(DEFAULT_GYM_ID, "My gym")) }
+    val currentGym: Gym get() = gymList.firstOrNull { it.id == currentGymId } ?: gymList.first()
+    fun gymName(id: String): String = gymList.firstOrNull { it.id == id }?.name ?: "another gym"
     fun exercise(id: String): Exercise? = exercises.firstOrNull { it.id == id }
     fun split(id: String?): Split? = splits.firstOrNull { it.id == id }
     val currentSplit: Split? get() = split(currentSplitId)

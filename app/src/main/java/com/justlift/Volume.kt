@@ -60,7 +60,8 @@ object Volume {
     fun strengthChangePct(data: AppData, muscle: Muscle, now: Long): Double? {
         val windowStart = now - (TREND_WEEKS + 2) * WEEK_MS
         val changes = data.exercises.filter { it.primaryMuscle == muscle }.mapNotNull { ex ->
-            val hist = Progression.history(data, ex.id).filter { it.time >= windowStart }
+            // Machine lifts only compare within the current gym; a new stack isn't a strength change.
+            val hist = Progression.historyFor(data, ex, null).filter { it.time >= windowStart }
             val latest = hist.lastOrNull() ?: return@mapNotNull null
             val earliest = hist.firstOrNull { latest.time - it.time >= (TREND_WEEKS - 1) * WEEK_MS } ?: return@mapNotNull null
             (Deload.score(latest) / Deload.score(earliest) - 1) * 100

@@ -187,7 +187,7 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
             title = "Swap ${ex.name} for…",
             all = data.exercises.filter { it.id != ex.id },
             suggested = suggested,
-            subtitle = { targetSummary(data, it, entry.slotId, session.deload) },
+            subtitle = { targetSummary(data, it, entry.slotId, session.gym, session.deload) },
             onCreate = { name ->
                 val new = Exercise(name = name)
                 vm.upsertExercise(new)
@@ -255,8 +255,8 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
     }
 }
 
-private fun targetSummary(data: AppData, ex: Exercise, slotId: String, deload: Boolean): String {
-    val t = Progression.target(data, ex, slotId).let { if (deload) com.justlift.Deload.deloadTarget(ex, it) else it }
+private fun targetSummary(data: AppData, ex: Exercise, slotId: String, gymId: String, deload: Boolean): String {
+    val t = Progression.target(data, ex, slotId, gymId).let { if (deload) com.justlift.Deload.deloadTarget(ex, it) else it }
     return t.weight?.let { "Suggested ${fmt(it)} lb × ${t.planText(t.setReps.size.coerceAtLeast(1))} · ${t.note}" }
         ?: "New: you'll pick the weight"
 }

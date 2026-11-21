@@ -98,7 +98,7 @@ object Deload {
             val slotSets = slots[e.slotId]?.sets
             // Only restore the set count for entries still at their deload size (swaps may have split them).
             val sets = if (slotSets != null && e.plannedSets == deloadSets(slotSets)) slotSets else e.plannedSets
-            e.copy(plannedSets = maxOf(sets, e.sets.size), target = Planner.targetFor(updated, ex, e.slotId, deload = false, now = now))
+            e.copy(plannedSets = maxOf(sets, e.sets.size), target = Planner.targetFor(updated, ex, e.slotId, deload = false, gymId = s.gym, now = now))
         }
         return updated.copy(activeSession = s.copy(deload = false, entries = entries))
     }

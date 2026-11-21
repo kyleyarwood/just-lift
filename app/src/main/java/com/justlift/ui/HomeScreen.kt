@@ -73,6 +73,7 @@ fun HomeScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            GymPicker(data, vm)
             val active = data.activeSession
             val split = data.currentSplit
             when {

@@ -31,7 +31,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = updated.activeSession ?: return@update updated
         updated.copy(
             activeSession = s.copy(
-                entries = s.entries.map { if (it.exerciseId == ex.id) it.copy(target = Planner.targetFor(updated, ex, it.slotId, s.deload)) else it },
+                entries = s.entries.map { if (it.exerciseId == ex.id) it.copy(target = Planner.targetFor(updated, ex, it.slotId, s.deload, s.gym)) else it },
             ),
         )
     }
@@ -136,13 +136,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val original = cur.replacedExerciseId ?: cur.exerciseId
         val replacedId = if (original == ex.id) null else original
         if (cur.sets.isEmpty()) {
-            s.updateCurrent { ExerciseEntry(cur.slotId, ex.id, replacedId, cur.plannedSets, Planner.targetFor(d, ex, cur.slotId, s.deload)) }
+            s.updateCurrent { ExerciseEntry(cur.slotId, ex.id, replacedId, cur.plannedSets, Planner.targetFor(d, ex, cur.slotId, s.deload, s.gym)) }
         } else {
             // Keep what was already done; remaining sets continue on the replacement.
             val remaining = maxOf(1, cur.plannedSets - cur.sets.size)
             val list = s.entries.toMutableList()
             list[s.currentIndex] = cur.copy(plannedSets = cur.sets.size)
-            list.add(s.currentIndex + 1, ExerciseEntry(cur.slotId, ex.id, replacedId, remaining, Planner.targetFor(d, ex, cur.slotId, s.deload)))
+            list.add(s.currentIndex + 1, ExerciseEntry(cur.slotId, ex.id, replacedId, remaining, Planner.targetFor(d, ex, cur.slotId, s.deload, s.gym)))
             s.copy(entries = list, currentIndex = s.currentIndex + 1, restEndsAt = null)
         }
     }
@@ -165,6 +165,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Not feeling it: restart the training block now instead of deloading. */
+    // ---- Gyms ----
+
+    /** Adds a gym, switches to it, and records which exercises are machine/cable (weights differ by gym). */
+    fun addGym(name: String, equipmentVaries: Set<String>) = update { d ->
+        val gym = Gym(name = name)
+        d.copy(
+            gyms = d.gymList + gym,
+            currentGymId = gym.id,
+            exercises = d.exercises.map { it.copy(equipmentVaries = it.id in equipmentVaries) },
+        )
+    }
+
+    fun switchGym(id: String) = update { it.copy(gyms = it.gymList, currentGymId = id) }
+
+    fun renameGym(id: String, name: String) = update { d ->
+        d.copy(gyms = d.gymList.map { if (it.id == id) it.copy(name = name) else it })
+    }
+
     fun cancelDeload(splitId: String) = update { d -> Deload.cancel(d, splitId) }
 
     fun discardWorkout() = update { it.copy(activeSession = null) }

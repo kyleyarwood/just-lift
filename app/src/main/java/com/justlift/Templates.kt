@@ -92,6 +92,6 @@ object Templates {
                 ),
             ),
         )
-        return ex.values.map(MuscleGuess::fillMissing) to split
+        return ex.values.map { MuscleGuess.fillMissing(it).copy(equipmentVaries = EquipmentGuess.varies(it.name)) } to split
     }
 }

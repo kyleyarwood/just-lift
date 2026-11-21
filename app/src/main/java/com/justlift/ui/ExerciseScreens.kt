@@ -125,6 +125,7 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
     var rest by remember { mutableStateOf(original.restSeconds.toString()) }
     var alternates by remember { mutableStateOf(original.alternateIds) }
     var perDay by remember { mutableStateOf(original.separateTargetsPerDay) }
+    var equipmentVaries by remember { mutableStateOf(original.equipmentVaries) }
     var primary by remember { mutableStateOf(original.primaryMuscle) }
     var secondary by remember { mutableStateOf(original.secondaryMuscles) }
     var picking by remember { mutableStateOf(false) }
@@ -152,6 +153,7 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
                 restSeconds = rest.toIntOrNull() ?: original.restSeconds,
                 alternateIds = alternates,
                 separateTargetsPerDay = perDay,
+                equipmentVaries = equipmentVaries,
                 primaryMuscle = primary,
                 secondaryMuscles = secondary - setOfNotNull(primary),
             ),
@@ -226,6 +228,18 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
                     )
                 }
                 Switch(checked = perDay, onCheckedChange = { perDay = it })
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Machine or cable: weights differ between gyms", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Targets only use history from the gym you're at. At a new gym you'll find your weight by feel the first time.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = equipmentVaries, onCheckedChange = { equipmentVaries = it })
             }
 
             SectionLabel("Primary muscle")
