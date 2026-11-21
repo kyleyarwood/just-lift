@@ -107,7 +107,7 @@ fun HomeScreen(
                         )
                         Text(day.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text("${day.slots.size} exercises")
-                        DeloadBanner(Deload.status(data, split), onSkip = { vm.skipDeload(split.id) })
+                        DeloadBanner(Deload.status(data, split), onCancel = { vm.cancelDeload(split.id) })
                         Box {
                             TextButton(onClick = { pickDay = true }) { Text("Do a different day") }
                             DropdownMenu(expanded = pickDay, onDismissRequest = { pickDay = false }) {
@@ -153,7 +153,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun DeloadBanner(status: Deload.Status, onSkip: () -> Unit) {
+private fun DeloadBanner(status: Deload.Status, onCancel: () -> Unit) {
     when (status) {
         is Deload.Status.Training -> status.every?.let { every ->
             Text(
@@ -172,6 +172,7 @@ private fun DeloadBanner(status: Deload.Status, onSkip: () -> Unit) {
                     "Lighter workouts until ${SimpleDateFormat("EEE MMM d", Locale.US).format(Date(status.endsAt))}. Half the sets, ~90% weight.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                TextButton(onClick = onCancel) { Text("End deload early, back to training") }
             }
         }
         is Deload.Status.Due -> Card(
@@ -192,7 +193,7 @@ private fun DeloadBanner(status: Deload.Status, onSkip: () -> Unit) {
                     "Today's lift will be a deload: half the sets, ~90% weight. It lasts a week.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                TextButton(onClick = onSkip) { Text("Skip deload, keep training") }
+                TextButton(onClick = onCancel) { Text("Skip deload, keep training") }
             }
         }
     }

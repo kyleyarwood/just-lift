@@ -165,9 +165,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Not feeling it: restart the training block now instead of deloading. */
-    fun skipDeload(splitId: String) = update { d ->
-        d.copy(splits = d.splits.map { if (it.id == splitId) it.copy(blockStartedAt = System.currentTimeMillis()) else it })
-    }
+    fun cancelDeload(splitId: String) = update { d -> Deload.cancel(d, splitId) }
 
     fun discardWorkout() = update { it.copy(activeSession = null) }
 

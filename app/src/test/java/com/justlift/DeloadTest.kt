@@ -128,4 +128,29 @@ class DeloadTest {
         assertEquals(1, stalls.size) // only the Push-day slot stalled; Upper progressed
         assertEquals(75.0, stalls.single().now.topWeight, 0.0)
     }
+
+    @Test fun cancellingAnActiveDeloadStartsAFreshBlock() {
+        val start = t0 + 4 * week
+        val sp = split(every = 4).copy(deloadStartedAt = start)
+        val d = data(sp, benchSession(t0, 8, 6, 5))
+        val cancelled = Deload.cancel(d, sp.id, start + 2 * day)
+        assertEquals(Deload.Status.Training(1, 4), Deload.status(cancelled, cancelled.splits.single(), start + 3 * day))
+    }
+
+    @Test fun cancellingTurnsAnInProgressDeloadWorkoutBackToNormal() {
+        val sp = split(every = 4)
+        val d = data(sp, benchSession(t0, 8, 8, 8))
+        val deloadWorkout = Planner.planDay(d.copy(splits = listOf(sp.copy(deloadStartedAt = t0 + week))), sp.copy(deloadStartedAt = t0 + week), 0, now = t0 + week + day)!!
+        assertTrue(deloadWorkout.deload)
+        // One set already logged during the deload.
+        val logged = deloadWorkout.copy(entries = deloadWorkout.entries.mapIndexed { i, e -> if (i == 0) e.copy(sets = listOf(SetLog(120.0, 5))) else e })
+        val cancelled = Deload.cancel(d.copy(activeSession = logged), sp.id, t0 + week + day)
+
+        val s = cancelled.activeSession!!
+        assertEquals(false, s.deload)
+        val benchEntry = s.entries.first()
+        assertEquals(3, benchEntry.plannedSets) // back from 2 deload sets
+        assertEquals(1, benchEntry.sets.size) // logged set kept
+        assertEquals(140.0, benchEntry.target.weight) // normal progression target, not ~90%
+    }
 }

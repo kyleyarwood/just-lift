@@ -82,6 +82,7 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
     var showOverview by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmCancelDeload by remember { mutableStateOf(false) }
 
     ScreenScaffold(
         title = session.dayName + if (session.deload) " · Deload" else "",
@@ -93,6 +94,9 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
                     DropdownMenuItem(text = { Text("All exercises today") }, onClick = { menu = false; showOverview = true })
                     DropdownMenuItem(text = { Text("Add a set") }, onClick = { menu = false; vm.addSet() })
                     DropdownMenuItem(text = { Text("Remove a set") }, onClick = { menu = false; vm.removeSet() })
+                    if (session.deload) {
+                        DropdownMenuItem(text = { Text("Switch to a normal workout") }, onClick = { menu = false; confirmCancelDeload = true })
+                    }
                     DropdownMenuItem(text = { Text("Finish workout") }, onClick = { menu = false; confirmFinish = true })
                     DropdownMenuItem(text = { Text("Discard workout") }, onClick = { menu = false; confirmDiscard = true })
                 }
@@ -230,6 +234,16 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
             "Finish",
             onConfirm = { vm.finishWorkout(); onBack() },
             onDismiss = { confirmFinish = false },
+        )
+    }
+    if (confirmCancelDeload) {
+        ConfirmDialog(
+            "Skip the deload?",
+            "This workout goes back to normal sets and targets (sets you've logged are kept), and the deload is " +
+                "cancelled. Your next deload will be scheduled from today.",
+            "Switch",
+            onConfirm = { vm.cancelDeload(session.splitId) },
+            onDismiss = { confirmCancelDeload = false },
         )
     }
     if (confirmDiscard) {

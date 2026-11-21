@@ -84,6 +84,25 @@ object Deload {
      */
     fun score(p: Progression.Performance): Double = p.sets.map { Progression.e1rm(it) }.average()
 
+    /**
+     * Reject a deload, whether it's due, underway, or the current workout is one: start a fresh training
+     * block now, and turn an in-progress deload workout back into a normal one (logged sets are kept).
+     */
+    fun cancel(data: AppData, splitId: String, now: Long = System.currentTimeMillis()): AppData {
+        val splits = data.splits.map { if (it.id == splitId) it.copy(deloadStartedAt = null, blockStartedAt = now) else it }
+        val updated = data.copy(splits = splits)
+        val s = updated.activeSession?.takeIf { it.deload && it.splitId == splitId } ?: return updated
+        val slots = updated.split(splitId)?.days.orEmpty().flatMap { it.slots }.associateBy { it.id }
+        val entries = s.entries.map { e ->
+            val ex = updated.exercise(e.exerciseId) ?: return@map e
+            val slotSets = slots[e.slotId]?.sets
+            // Only restore the set count for entries still at their deload size (swaps may have split them).
+            val sets = if (slotSets != null && e.plannedSets == deloadSets(slotSets)) slotSets else e.plannedSets
+            e.copy(plannedSets = maxOf(sets, e.sets.size), target = Planner.targetFor(updated, ex, e.slotId, deload = false, now = now))
+        }
+        return updated.copy(activeSession = s.copy(deload = false, entries = entries))
+    }
+
     fun deloadSets(planned: Int): Int = maxOf(1, (planned + 1) / 2)
 
     fun deloadTarget(ex: Exercise, normal: Target): Target = Target(
