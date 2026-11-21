@@ -154,23 +154,27 @@ object Progression {
             )
         }
 
-        val why = if (plan == reps) {
-            "every set was hard (0–1 reps left), so repeat it and own it"
-        } else {
-            "+1 where you had 2+ reps left; fading sets catch up"
+        val why = when {
+            plan == reps -> "repeat it and own it"
+            reps.distinct().size == 1 -> "every set matched, so +1 rep on each"
+            else -> "bring the next set up" + if (work.any { (it.rir ?: 0) >= 2 }) ", +1 where you had 2+ reps left" else ""
         }
         return Target(w, plan.first(), "Last time $last3: $why", plan)
     }
 
     /**
-     * Next session's per-set reps at the same weight, each set judged on its own effort so the
-     * first set isn't held back waiting for later ones:
-     * - 0–1 reps in reserve: hold (it was already hard), 2–3: +1, 4+: +2. No RIR logged: +1.
-     * - A set that fell below the set before it gets at least +1, so a fading 8/8/5 at RIR 1 becomes 8/8/6.
-     * - No set targets more reps than the set before it: fatigue only builds across sets.
-     * Capped at the top of the rep range.
+     * Next session's per-set reps at the same weight, climbing a ladder:
+     * - Every set matched (12/12/12): all go up together (13/13/13).
+     * - Sets uneven: the first set below your best set gets +1, one set at a time, so a missed 13/13/13
+     *   that came out 13/12/12 is next aimed at 13/13/12, then 13/13/13.
+     * - On top of that, each set's own effort: 2–3 reps left gives +1 and 4+ gives +2 (no RIR logged: +1),
+     *   so the first set isn't held back while later ones catch up (8/8/5 with 2 left on the 8s -> 9/9/6).
+     * - No set targets more reps than the set before it, and nothing goes past the top of the range.
      */
     fun buildReps(last: List<SetLog>, maxReps: Int): List<Int> {
+        val allEqual = last.all { it.reps == last.first().reps }
+        val top = last.maxOf { it.reps }
+        val nextToClimb = if (allEqual) -1 else last.indexOfFirst { it.reps < top }
         val plan = mutableListOf<Int>()
         last.forEachIndexed { i, set ->
             val byEffort = when (val rir = set.rir) {
@@ -179,8 +183,8 @@ object Progression {
                 in 2..3 -> 1
                 else -> 2
             }
-            val fading = i > 0 && set.reps < last[i - 1].reps
-            var next = set.reps + if (fading) maxOf(1, byEffort) else byEffort
+            val climbs = allEqual || i == nextToClimb
+            var next = set.reps + if (climbs) maxOf(1, byEffort) else byEffort
             if (i > 0) next = minOf(next, plan[i - 1])
             plan += minOf(maxReps, next)
         }

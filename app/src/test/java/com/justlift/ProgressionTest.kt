@@ -150,8 +150,8 @@ class ProgressionTest {
     @Test fun eachSetProgressesOnItsOwnEffort() {
         // Sets with 2+ reps left go up even while a later set is still fading.
         assertEquals(listOf(9, 9, 6), Progression.buildReps(logs(8 to 2, 8 to 2, 5 to 1), maxReps = 12))
-        // Hard sets (0-1 RIR) hold.
-        assertEquals(listOf(8, 8, 8), Progression.buildReps(logs(8 to 1, 8 to 0, 8 to 1), maxReps = 12))
+        // Hard sets (0-1 RIR) still climb when every set matched.
+        assertEquals(listOf(9, 9, 9), Progression.buildReps(logs(8 to 1, 8 to 0, 8 to 1), maxReps = 12))
         // Way too easy (4+): +2.
         assertEquals(listOf(10, 10, 10), Progression.buildReps(logs(8 to 4, 8 to 4, 8 to 4), maxReps = 12))
         // No RIR logged (older data): +1.
@@ -159,7 +159,8 @@ class ProgressionTest {
     }
 
     @Test fun fadingSetsCatchUpWithoutPassingTheSetBefore() {
-        assertEquals(listOf(8, 8, 6), Progression.buildReps(logs(8 to 1, 7 to 0, 5 to 0), maxReps = 12))
+        // One lagging set at a time: the first set below the best one climbs.
+        assertEquals(listOf(8, 8, 5), Progression.buildReps(logs(8 to 1, 7 to 0, 5 to 0), maxReps = 12))
         // Easy fading set still can't jump past the set before it.
         assertEquals(listOf(10, 10, 8), Progression.buildReps(logs(10 to 1, 8 to 4, 6 to 4), maxReps = 12))
         // Capped at the top of the range.
@@ -228,7 +229,8 @@ class ProgressionTest {
     @Test fun setTargetsNeverIncreaseAcrossSets() {
         // From feedback: 12/12/17 produced 14/13/15. Later sets shouldn't target more than earlier ones.
         assertEquals(listOf(14, 13, 13), Progression.buildReps(logs(12 to 4, 12 to 2, 15 to 0), maxReps = 15))
-        assertEquals(listOf(8, 8), Progression.buildReps(logs(8 to 1, 8 to 4), maxReps = 12))
+        // Set 2 had 4+ left (+2) but can't pass set 1's target.
+        assertEquals(listOf(9, 9), Progression.buildReps(logs(8 to 1, 8 to 4), maxReps = 12))
     }
 
     @Test fun overshootingTheRangeBumpsTheWeight() {
@@ -250,5 +252,13 @@ class ProgressionTest {
         val at = now - 3 * day
         val d = AppData(exercises = listOf(ex), sessions = listOf(session(at, entry(ex, listOf(SetLog(300.0, 25, 0, at))))))
         assertEquals(330.0, Progression.target(d, ex, now = now).weight)
+    }
+
+    @Test fun repLadderAllUpWhenEqualThenOneSetAtATime() {
+        // From feedback: leg extensions 12/12/12 should lead to 13/13/13, even with the later sets rated hard.
+        assertEquals(listOf(13, 13, 13), Progression.buildReps(logs(12 to 2, 12 to 1, 12 to 1), maxReps = 15))
+        // Missing that and getting 13/12/12 -> 13/13/12, then 13/13/13.
+        assertEquals(listOf(13, 13, 12), Progression.buildReps(logs(13 to 1, 12 to 0, 12 to 0), maxReps = 15))
+        assertEquals(listOf(13, 13, 13), Progression.buildReps(logs(13 to 1, 13 to 0, 12 to 0), maxReps = 15))
     }
 }
