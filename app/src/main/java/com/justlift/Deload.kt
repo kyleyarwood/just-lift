@@ -60,18 +60,23 @@ object Deload {
         return Status.Training(week, every)
     }
 
-    fun coreExerciseIds(split: Split): List<String> =
-        split.days.flatMap { it.slots }.filter { it.core }.map { it.exerciseId }.distinct()
+    fun coreSlots(split: Split): List<Slot> = split.days.flatMap { it.slots }.filter { it.core }
 
+    /**
+     * Core lifts with no progress over two weeks. Exercises with separate per-day targets are judged per day,
+     * since their days aren't comparable; shared ones are judged once across all days.
+     */
     fun stalledCoreLifts(data: AppData, split: Split, since: Long, now: Long): List<Stall> =
-        coreExerciseIds(split).mapNotNull { id ->
-            val ex = data.exercise(id) ?: return@mapNotNull null
-            val hist = Progression.history(data, id).filter { it.time >= since }
-            val latest = hist.lastOrNull() ?: return@mapNotNull null
-            if (daysBetween(latest.time, now) > RECENT_DAYS) return@mapNotNull null
-            val before = hist.lastOrNull { daysBetween(it.time, latest.time) >= STALL_WINDOW_DAYS } ?: return@mapNotNull null
-            if (score(latest) <= score(before)) Stall(ex, before, latest) else null
-        }
+        coreSlots(split)
+            .mapNotNull { slot -> data.exercise(slot.exerciseId)?.let { it to slot } }
+            .distinctBy { (ex, slot) -> if (ex.separateTargetsPerDay) slot.id else ex.id }
+            .mapNotNull { (ex, slot) ->
+                val hist = Progression.historyFor(data, ex, slot.id).filter { it.time >= since }
+                val latest = hist.lastOrNull() ?: return@mapNotNull null
+                if (daysBetween(latest.time, now) > RECENT_DAYS) return@mapNotNull null
+                val before = hist.lastOrNull { daysBetween(it.time, latest.time) >= STALL_WINDOW_DAYS } ?: return@mapNotNull null
+                if (score(latest) <= score(before)) Stall(ex, before, latest) else null
+            }
 
     /**
      * Average estimated max across every set, so it rewards reps added on later sets

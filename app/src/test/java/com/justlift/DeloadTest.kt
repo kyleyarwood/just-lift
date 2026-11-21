@@ -89,7 +89,7 @@ class DeloadTest {
     @Test fun deloadSessionsDontAffectProgressionOrStalls() {
         val sp = split()
         val d = data(sp, benchSession(t0, 8, 8, 8), benchSession(t0 + week, 5, 5, weight = 120.0, deload = true))
-        val target = Progression.target(d, bench, t0 + week + day)
+        val target = Progression.target(d, bench, now = t0 + week + day)
         assertEquals(140.0, target.weight) // progressed from the real session, not the deload
     }
 
@@ -100,5 +100,32 @@ class DeloadTest {
         val t = Deload.deloadTarget(bench, Target(185.0, 7, ""))
         assertEquals(165.0, t.weight) // 166.5 floored to 5s
         assertEquals(5, t.reps)
+    }
+
+    @Test fun separatePerDayCoreLiftIsJudgedPerDay() {
+        // Heavier 2-set day alternating with a lighter 3-set day: shared comparison would look like a stall
+        // or progress depending on which day landed two weeks apart; per-day, each day is compared to itself.
+        val ohp = Exercise(id = "ohp", name = "Overhead Press", minReps = 6, maxReps = 10, separateTargetsPerDay = true)
+        val sp = Split(
+            id = "split", name = "UL",
+            days = listOf(
+                SplitDay(name = "Upper", slots = listOf(Slot(id = "upper", exerciseId = ohp.id, core = true))),
+                SplitDay(name = "Push", slots = listOf(Slot(id = "push", exerciseId = ohp.id, core = true))),
+            ),
+        )
+        fun s(at: Long, slot: String, w: Double, vararg reps: Int) = Session(
+            splitId = "split", dayIndex = 0, dayName = slot, startedAt = at,
+            entries = listOf(ExerciseEntry(slot, ohp.id, null, reps.size, Target(null, 0, ""), reps.map { SetLog(w, it, 2, at) })),
+        )
+        val d = AppData(
+            exercises = listOf(ohp), splits = listOf(sp), currentSplitId = sp.id,
+            sessions = listOf(
+                s(t0, "upper", 95.0, 8, 8), s(t0 + 2 * day, "push", 75.0, 8, 7, 6),
+                s(t0 + 14 * day, "upper", 95.0, 9, 9), s(t0 + 16 * day, "push", 75.0, 8, 7, 6),
+            ),
+        )
+        val stalls = Deload.stalledCoreLifts(d, sp, t0, t0 + 17 * day)
+        assertEquals(1, stalls.size) // only the Push-day slot stalled; Upper progressed
+        assertEquals(75.0, stalls.single().now.topWeight, 0.0)
     }
 }

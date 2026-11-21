@@ -31,6 +31,11 @@ data class Exercise(
     val restSeconds: Int = 120,
     /** Exercise ids offered first when swapping this one out. */
     val alternateIds: List<String> = emptyList(),
+    /**
+     * Each split day's slot progresses from its own history, for exercises done at different points
+     * in different workouts (e.g. overhead press after two other presses vs. after one).
+     */
+    val separateTargetsPerDay: Boolean = false,
 )
 
 @Serializable

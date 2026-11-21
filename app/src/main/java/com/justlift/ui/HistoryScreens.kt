@@ -90,7 +90,7 @@ fun SessionDetailScreen(data: AppData, vm: AppViewModel, id: String, onBack: () 
                         )
                         Text(e.sets.joinToString("   ") { "${fmt(it.weight)}×${it.reps}" + (it.rir?.let { r -> " @$r" } ?: "") })
                     }
-                    data.exercise(e.exerciseId)?.let { ex -> NextTime(data, ex, deload) }
+                    data.exercise(e.exerciseId)?.let { ex -> NextTime(data, ex, e.slotId, deload) }
                 }
             }
         }
@@ -109,9 +109,9 @@ fun SessionDetailScreen(data: AppData, vm: AppViewModel, id: String, onBack: () 
  * Progression is per exercise, so this reflects the most recent session of it, not necessarily this one.
  */
 @Composable
-private fun NextTime(data: AppData, ex: Exercise, deload: Boolean) {
-    val t = Progression.target(data, ex)
-    val last = Progression.history(data, ex.id).lastOrNull()
+private fun NextTime(data: AppData, ex: Exercise, slotId: String, deload: Boolean) {
+    val t = Progression.target(data, ex, slotId)
+    val last = Progression.historyFor(data, ex, slotId).lastOrNull()
     Column(Modifier.padding(top = 6.dp)) {
         Text(
             "Next time: " + (t.weight?.let { "${fmt(it)} lb × ${t.planText(t.setReps.size.coerceAtLeast(1))}" } ?: "you pick the weight (${t.reps} reps)"),

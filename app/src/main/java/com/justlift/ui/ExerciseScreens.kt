@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,6 +88,7 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
     var start by remember { mutableStateOf(original.startingWeight?.let { fmt(it) } ?: "") }
     var rest by remember { mutableStateOf(original.restSeconds.toString()) }
     var alternates by remember { mutableStateOf(original.alternateIds) }
+    var perDay by remember { mutableStateOf(original.separateTargetsPerDay) }
     var picking by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -111,6 +113,7 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
                 startingWeight = start.toDoubleOrNull(),
                 restSeconds = rest.toIntOrNull() ?: original.restSeconds,
                 alternateIds = alternates,
+                separateTargetsPerDay = perDay,
             ),
         )
         onBack()
@@ -171,6 +174,19 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Separate targets for each day", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Turn on if you do this at a different point in different workouts (e.g. overhead press after two " +
+                            "other presses on one day, one on another). Each day then progresses from its own history.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = perDay, onCheckedChange = { perDay = it })
+            }
 
             SectionLabel("Alternates (for when the equipment's taken)")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

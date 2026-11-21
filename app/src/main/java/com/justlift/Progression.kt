@@ -31,6 +31,7 @@ object Progression {
         val time: Long,
         val plannedSets: Int,
         val sets: List<SetLog>,
+        val slotId: String? = null,
     ) {
         val topWeight: Double get() = sets.maxOf { it.weight }
         val workSets: List<SetLog> get() = sets.filter { it.weight == topWeight }
@@ -52,14 +53,24 @@ object Progression {
         data.sessions.filter { !it.deload }.flatMap { s ->
             s.entries
                 .filter { it.exerciseId == exerciseId && !it.skipped && it.sets.isNotEmpty() }
-                .map { Performance(exerciseId, it.sets.first().timestamp, it.plannedSets, it.sets) }
+                .map { Performance(exerciseId, it.sets.first().timestamp, it.plannedSets, it.sets, it.slotId) }
         }.sortedBy { it.time }
 
     fun startReps(ex: Exercise): Int =
         if (ex.progression == ProgressionType.LINEAR) ex.linearReps else ex.minReps
 
-    fun target(data: AppData, ex: Exercise, now: Long = System.currentTimeMillis()): Target {
-        val hist = history(data, ex.id)
+    /**
+     * History that drives this exercise's targets in [slotId]: just that day's slot when the exercise keeps
+     * separate targets per day (falling back to all days until the slot has history of its own).
+     */
+    fun historyFor(data: AppData, ex: Exercise, slotId: String?): List<Performance> {
+        val all = history(data, ex.id)
+        if (!ex.separateTargetsPerDay || slotId == null) return all
+        return all.filter { it.slotId == slotId }.ifEmpty { all }
+    }
+
+    fun target(data: AppData, ex: Exercise, slotId: String? = null, now: Long = System.currentTimeMillis()): Target {
+        val hist = historyFor(data, ex, slotId)
         val last = hist.lastOrNull()
         if (last != null && daysBetween(last.time, now) < STALE_DAYS) {
             return when (ex.progression) {

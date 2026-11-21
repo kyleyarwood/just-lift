@@ -31,7 +31,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = updated.activeSession ?: return@update updated
         updated.copy(
             activeSession = s.copy(
-                entries = s.entries.map { if (it.exerciseId == ex.id) it.copy(target = Planner.targetFor(updated, ex, s.deload)) else it },
+                entries = s.entries.map { if (it.exerciseId == ex.id) it.copy(target = Planner.targetFor(updated, ex, it.slotId, s.deload)) else it },
             ),
         )
     }
@@ -133,13 +133,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val original = cur.replacedExerciseId ?: cur.exerciseId
         val replacedId = if (original == ex.id) null else original
         if (cur.sets.isEmpty()) {
-            s.updateCurrent { ExerciseEntry(cur.slotId, ex.id, replacedId, cur.plannedSets, Planner.targetFor(d, ex, s.deload)) }
+            s.updateCurrent { ExerciseEntry(cur.slotId, ex.id, replacedId, cur.plannedSets, Planner.targetFor(d, ex, cur.slotId, s.deload)) }
         } else {
             // Keep what was already done; remaining sets continue on the replacement.
             val remaining = maxOf(1, cur.plannedSets - cur.sets.size)
             val list = s.entries.toMutableList()
             list[s.currentIndex] = cur.copy(plannedSets = cur.sets.size)
-            list.add(s.currentIndex + 1, ExerciseEntry(cur.slotId, ex.id, replacedId, remaining, Planner.targetFor(d, ex, s.deload)))
+            list.add(s.currentIndex + 1, ExerciseEntry(cur.slotId, ex.id, replacedId, remaining, Planner.targetFor(d, ex, cur.slotId, s.deload)))
             s.copy(entries = list, currentIndex = s.currentIndex + 1, restEndsAt = null)
         }
     }

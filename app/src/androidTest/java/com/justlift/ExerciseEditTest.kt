@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -43,5 +45,18 @@ class ExerciseEditTest {
         val saved = vm.data.value.exercise("calf")!!
         assertEquals(10, saved.minReps)
         assertEquals(20, saved.maxReps)
+    }
+
+    @Test fun separateTargetsPerDayToggleIsSaved() {
+        vm.upsertExercise(Exercise(id = "ohp", name = "Overhead Press"))
+        compose.setContent {
+            val data by vm.data.collectAsState()
+            ExerciseEditScreen(data, vm, "ohp", onBack = {})
+        }
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+
+        assertEquals(true, vm.data.value.exercise("ohp")!!.separateTargetsPerDay)
     }
 }
