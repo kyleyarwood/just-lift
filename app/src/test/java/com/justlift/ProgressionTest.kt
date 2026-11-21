@@ -36,7 +36,7 @@ class ProgressionTest {
         val d = AppData(exercises = listOf(bench), sessions = listOf(session(now - 3 * day, entry(bench, sets(135.0, 10, 9, 8, at = now - 3 * day)))))
         val t = Progression.target(d, bench, now)
         assertEquals(135.0, t.weight)
-        assertEquals(listOf(10, 10, 9), t.planFor(3)) // later sets catch up to the first
+        assertEquals(listOf(11, 10, 9), t.planFor(3)) // every set had 2 reps left: +1 each
     }
 
     @Test fun doubleAddsWeightAtTopOfRange() {
@@ -135,25 +135,35 @@ class ProgressionTest {
         assertEquals(listOf(15, 14, 12), t.planFor(3))
     }
 
+    private fun logs(vararg repsAndRir: Pair<Int, Int?>) = repsAndRir.map { (r, rir) -> SetLog(135.0, r, rir) }
+
     @Test fun fadingSetsTargetPerSet() {
-        // From feedback: 8/8/5 should lead to 8/8/6, not 6/6/6.
+        // From feedback: 8/8/5 should lead to 8/8/6, not 6/6/6 (sets 1-2 were hard, RIR 1).
         val ex = bench.copy(minReps = 6, maxReps = 10)
-        val d = AppData(exercises = listOf(ex), sessions = listOf(session(now - 3 * day, entry(ex, sets(135.0, 8, 8, 5, at = now - 3 * day)))))
+        val at = now - 3 * day
+        val d = AppData(exercises = listOf(ex), sessions = listOf(session(at, entry(ex, sets(135.0, 8, 8, 5, rir = 1, at = at)))))
         val t = Progression.target(d, ex, now)
         assertEquals(135.0, t.weight)
         assertEquals(listOf(8, 8, 6), t.planFor(3))
     }
 
-    @Test fun equalSetsAllGoUpTogether() {
-        assertEquals(listOf(9, 9, 9), Progression.buildReps(listOf(8, 8, 8), maxReps = 12, add = 1))
-        assertEquals(listOf(10, 10, 10), Progression.buildReps(listOf(8, 8, 8), maxReps = 12, add = 2))
-        assertEquals(listOf(12, 12, 12), Progression.buildReps(listOf(11, 11, 11), maxReps = 12, add = 2))
+    @Test fun eachSetProgressesOnItsOwnEffort() {
+        // Sets with 2+ reps left go up even while a later set is still fading.
+        assertEquals(listOf(9, 9, 6), Progression.buildReps(logs(8 to 2, 8 to 2, 5 to 1), maxReps = 12))
+        // Hard sets (0-1 RIR) hold.
+        assertEquals(listOf(8, 8, 8), Progression.buildReps(logs(8 to 1, 8 to 0, 8 to 1), maxReps = 12))
+        // Way too easy (4+): +2.
+        assertEquals(listOf(10, 10, 10), Progression.buildReps(logs(8 to 4, 8 to 4, 8 to 4), maxReps = 12))
+        // No RIR logged (older data): +1.
+        assertEquals(listOf(9, 9), Progression.buildReps(logs(8 to null, 8 to null), maxReps = 12))
     }
 
-    @Test fun laggingSetsCatchUpWithoutPassingTheBestSet() {
-        assertEquals(listOf(8, 8, 6), Progression.buildReps(listOf(8, 7, 5), maxReps = 12, add = 1))
-        assertEquals(listOf(10, 10, 8), Progression.buildReps(listOf(10, 8, 6), maxReps = 12, add = 2))
-        assertEquals(listOf(10, 10), Progression.buildReps(listOf(10, 9), maxReps = 12, add = 2))
+    @Test fun fadingSetsCatchUpWithoutPassingTheSetBefore() {
+        assertEquals(listOf(8, 8, 6), Progression.buildReps(logs(8 to 1, 7 to 0, 5 to 0), maxReps = 12))
+        // Easy fading set still can't jump past the set before it.
+        assertEquals(listOf(10, 10, 8), Progression.buildReps(logs(10 to 1, 8 to 4, 6 to 4), maxReps = 12))
+        // Capped at the top of the range.
+        assertEquals(listOf(12, 12, 12), Progression.buildReps(logs(11 to 4, 11 to 4, 11 to 4), maxReps = 12))
     }
 
     @Test fun livePlanShiftsRemainingSetsAfterAMiss() {

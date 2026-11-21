@@ -94,8 +94,7 @@ object Progression {
             )
         }
 
-        val easy = rirs.isNotEmpty() && rirs.average() >= 3
-        val plan = buildReps(reps, ex.maxReps, add = if (easy) 2 else 1)
+        val plan = buildReps(work, ex.maxReps)
         val last3 = reps.joinToString("/")
 
         // Only the first set says whether the weight is too heavy; later sets dropping off is fatigue,
@@ -115,25 +114,37 @@ object Progression {
             )
         }
 
-        val why = when {
-            plan.distinct().size > 1 -> "bring the later sets up"
-            easy -> "reps to spare, +2 a set"
-            else -> "+1 rep a set"
+        val why = if (plan == reps) {
+            "every set was hard (0–1 reps left), so repeat it and own it"
+        } else {
+            "+1 where you had 2+ reps left; fading sets catch up"
         }
         return Target(w, plan.first(), "Last time $last3: $why", plan)
     }
 
     /**
-     * Next session's per-set reps at the same weight. Sets below the best set get [add] reps (but not past
-     * the best set), so a fading 8/8/5 becomes 8/8/6. Once every set matches, they all go up together.
+     * Next session's per-set reps at the same weight, each set judged on its own effort so the
+     * first set isn't held back waiting for later ones:
+     * - 0–1 reps in reserve: hold (it was already hard), 2–3: +1, 4+: +2. No RIR logged: +1.
+     * - A set that fell below the set before it gets at least +1, but never passes that set's new target,
+     *   so a fading 8/8/5 at RIR 1 becomes 8/8/6.
+     * Capped at the top of the rep range.
      */
-    fun buildReps(last: List<Int>, maxReps: Int, add: Int): List<Int> {
-        val top = last.max()
-        return if (last.all { it == top }) {
-            last.map { minOf(maxReps, it + add) }
-        } else {
-            last.map { if (it < top) minOf(top, it + add) else it }
+    fun buildReps(last: List<SetLog>, maxReps: Int): List<Int> {
+        val plan = mutableListOf<Int>()
+        last.forEachIndexed { i, set ->
+            val byEffort = when (val rir = set.rir) {
+                null -> 1
+                in 0..1 -> 0
+                in 2..3 -> 1
+                else -> 2
+            }
+            val fading = i > 0 && set.reps < last[i - 1].reps
+            var next = set.reps + if (fading) maxOf(1, byEffort) else byEffort
+            if (fading) next = minOf(next, plan[i - 1])
+            plan += minOf(maxReps, next)
         }
+        return plan
     }
 
     /**
