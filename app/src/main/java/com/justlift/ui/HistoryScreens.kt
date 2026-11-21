@@ -84,7 +84,7 @@ fun SessionDetailScreen(data: AppData, vm: AppViewModel, id: String, onBack: () 
                         Text("Skipped", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(
-                            "Target ${e.target.weight?.let { fmt(it) } ?: "?"} × ${e.target.reps}",
+                            "Target ${e.target.weight?.let { fmt(it) } ?: "?"} × ${e.target.planText(e.plannedSets)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -114,7 +114,7 @@ private fun NextTime(data: AppData, ex: Exercise, deload: Boolean) {
     val last = Progression.history(data, ex.id).lastOrNull()
     Column(Modifier.padding(top = 6.dp)) {
         Text(
-            "Next time: " + (t.weight?.let { "${fmt(it)} lb × ${t.reps}" } ?: "you pick the weight (${t.reps} reps)"),
+            "Next time: " + (t.weight?.let { "${fmt(it)} lb × ${t.planText(t.setReps.size.coerceAtLeast(1))}" } ?: "you pick the weight (${t.reps} reps)"),
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold,
         )

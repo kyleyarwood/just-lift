@@ -94,6 +94,10 @@ object Progression {
             )
         }
 
+        val easy = rirs.isNotEmpty() && rirs.average() >= 3
+        val plan = buildReps(reps, ex.maxReps, add = if (easy) 2 else 1)
+        val last3 = reps.joinToString("/")
+
         // Only the first set says whether the weight is too heavy; later sets dropping off is fatigue,
         // handled below by building reps at the same weight.
         if (reps.first() < ex.minReps) {
@@ -105,13 +109,43 @@ object Progression {
                     "Below ${ex.minReps} reps two sessions running: dropping ${fmt(ex.increment)} lb",
                 )
             }
-            return Target(w, ex.minReps, "First set fell short of ${ex.minReps} last time: same weight, aim for ${ex.minReps}")
+            return Target(
+                w, plan.first(),
+                "Last time $last3, first set under ${ex.minReps}: same weight, building toward ${ex.minReps}", plan,
+            )
         }
 
-        val easy = rirs.isNotEmpty() && rirs.average() >= 3
-        val add = if (easy) 2 else 1
-        val goal = minOf(ex.maxReps, reps.min() + add)
-        return Target(w, goal, "Last time: ${reps.joinToString("/")} reps. Aim for $goal on every set")
+        val why = when {
+            plan.distinct().size > 1 -> "bring the later sets up"
+            easy -> "reps to spare, +2 a set"
+            else -> "+1 rep a set"
+        }
+        return Target(w, plan.first(), "Last time $last3: $why", plan)
+    }
+
+    /**
+     * Next session's per-set reps at the same weight. Sets below the best set get [add] reps (but not past
+     * the best set), so a fading 8/8/5 becomes 8/8/6. Once every set matches, they all go up together.
+     */
+    fun buildReps(last: List<Int>, maxReps: Int, add: Int): List<Int> {
+        val top = last.max()
+        return if (last.all { it == top }) {
+            last.map { minOf(maxReps, it + add) }
+        } else {
+            last.map { if (it < top) minOf(top, it + add) else it }
+        }
+    }
+
+    /**
+     * Rep targets during a workout: when the latest set beats or misses its planned reps, the
+     * remaining sets shift by the same amount. Planned 10/10/9 and 8 on set 1 gives 10/8/7.
+     */
+    fun livePlan(target: Target, plannedSets: Int, logged: List<SetLog>): List<Int> {
+        val plan = target.planFor(maxOf(plannedSets, logged.size + 1))
+        val i = logged.lastIndex
+        if (i < 0) return plan
+        val shift = logged[i].reps - plan[i]
+        return plan.mapIndexed { j, r -> if (j <= i) r else maxOf(1, r + shift) }
     }
 
     private fun linearProgression(ex: Exercise, hist: List<Performance>): Target {

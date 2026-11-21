@@ -75,10 +75,18 @@ data class SetLog(
 @Serializable
 data class Target(
     val weight: Double?,
+    /** Reps for the first set (and every set, when [setReps] is empty, as in older saved data). */
     val reps: Int,
     /** Human-readable reason, e.g. "Hit 12 on all sets last time: +5 lb". */
     val note: String,
-)
+    /** Per-set rep targets; may be shorter or longer than the sets actually planned. */
+    val setReps: List<Int> = emptyList(),
+) {
+    /** Rep target for each of [sets] sets: extra sets repeat the last target. */
+    fun planFor(sets: Int): List<Int> = List(sets) { i -> setReps.getOrNull(i) ?: setReps.lastOrNull() ?: reps }
+
+    fun planText(sets: Int): String = planFor(sets).let { p -> if (p.distinct().size == 1) "${p.first()}" else p.joinToString("/") }
+}
 
 @Serializable
 data class ExerciseEntry(

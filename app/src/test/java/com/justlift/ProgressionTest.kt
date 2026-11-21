@@ -36,7 +36,7 @@ class ProgressionTest {
         val d = AppData(exercises = listOf(bench), sessions = listOf(session(now - 3 * day, entry(bench, sets(135.0, 10, 9, 8, at = now - 3 * day)))))
         val t = Progression.target(d, bench, now)
         assertEquals(135.0, t.weight)
-        assertEquals(9, t.reps) // lowest set + 1
+        assertEquals(listOf(10, 10, 9), t.planFor(3)) // later sets catch up to the first
     }
 
     @Test fun doubleAddsWeightAtTopOfRange() {
@@ -132,6 +132,51 @@ class ProgressionTest {
         val d = AppData(exercises = listOf(legs), sessions = listOf(fade(now - 6 * day), fade(now - 3 * day)))
         val t = Progression.target(d, legs, now)
         assertEquals(270.0, t.weight)
-        assertEquals(12, t.reps)
+        assertEquals(listOf(15, 14, 12), t.planFor(3))
+    }
+
+    @Test fun fadingSetsTargetPerSet() {
+        // From feedback: 8/8/5 should lead to 8/8/6, not 6/6/6.
+        val ex = bench.copy(minReps = 6, maxReps = 10)
+        val d = AppData(exercises = listOf(ex), sessions = listOf(session(now - 3 * day, entry(ex, sets(135.0, 8, 8, 5, at = now - 3 * day)))))
+        val t = Progression.target(d, ex, now)
+        assertEquals(135.0, t.weight)
+        assertEquals(listOf(8, 8, 6), t.planFor(3))
+    }
+
+    @Test fun equalSetsAllGoUpTogether() {
+        assertEquals(listOf(9, 9, 9), Progression.buildReps(listOf(8, 8, 8), maxReps = 12, add = 1))
+        assertEquals(listOf(10, 10, 10), Progression.buildReps(listOf(8, 8, 8), maxReps = 12, add = 2))
+        assertEquals(listOf(12, 12, 12), Progression.buildReps(listOf(11, 11, 11), maxReps = 12, add = 2))
+    }
+
+    @Test fun laggingSetsCatchUpWithoutPassingTheBestSet() {
+        assertEquals(listOf(8, 8, 6), Progression.buildReps(listOf(8, 7, 5), maxReps = 12, add = 1))
+        assertEquals(listOf(10, 10, 8), Progression.buildReps(listOf(10, 8, 6), maxReps = 12, add = 2))
+        assertEquals(listOf(10, 10), Progression.buildReps(listOf(10, 9), maxReps = 12, add = 2))
+    }
+
+    @Test fun livePlanShiftsRemainingSetsAfterAMiss() {
+        val t = Target(135.0, 10, "", listOf(10, 10, 9))
+        assertEquals(listOf(10, 10, 9), Progression.livePlan(t, 3, emptyList()))
+        // Target 10 on set 1, got 8: don't keep aiming for 10.
+        val afterMiss = Progression.livePlan(t, 3, listOf(SetLog(135.0, 8)))
+        assertEquals(listOf(10, 8, 7), afterMiss)
+        // Hitting the adjusted target on set 2 keeps set 3 adjusted.
+        assertEquals(listOf(10, 10, 7), Progression.livePlan(t, 3, listOf(SetLog(135.0, 8), SetLog(135.0, 8))))
+    }
+
+    @Test fun livePlanShiftsUpAfterBeatingTarget() {
+        val t = Target(135.0, 8, "", listOf(8, 8, 6))
+        assertEquals(listOf(8, 10, 8), Progression.livePlan(t, 3, listOf(SetLog(135.0, 10))))
+    }
+
+    @Test fun livePlanCoversExtraSetsAndOldTargets() {
+        // Targets saved before per-set targets existed only have a single rep count.
+        val old = Target(100.0, 8, "")
+        assertEquals(listOf(8, 8, 8), old.planFor(3))
+        // Logging past the planned sets still gives a target for the next one.
+        val logged = List(3) { SetLog(100.0, 8) }
+        assertEquals(4, Progression.livePlan(old, 3, logged).size)
     }
 }

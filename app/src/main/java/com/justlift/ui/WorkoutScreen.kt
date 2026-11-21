@@ -243,7 +243,8 @@ fun WorkoutScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit) {
 
 private fun targetSummary(data: AppData, ex: Exercise, deload: Boolean): String {
     val t = Progression.target(data, ex).let { if (deload) com.justlift.Deload.deloadTarget(ex, it) else it }
-    return t.weight?.let { "Suggested ${fmt(it)} lb × ${t.reps} · ${t.note}" } ?: "New: you'll pick the weight"
+    return t.weight?.let { "Suggested ${fmt(it)} lb × ${t.planText(t.setReps.size.coerceAtLeast(1))} · ${t.note}" }
+        ?: "New: you'll pick the weight"
 }
 
 @Composable
@@ -275,6 +276,8 @@ private fun ProgressDots(entries: List<ExerciseEntry>, current: Int, onClick: ()
 @Composable
 private fun TargetCard(ex: Exercise, entry: ExerciseEntry, deload: Boolean) {
     val t = entry.target
+    val live = Progression.livePlan(t, entry.plannedSets, entry.sets)
+    val current = live[minOf(entry.sets.size, live.lastIndex)]
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(if (deload) "DELOAD TARGET" else "TARGET", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -286,8 +289,9 @@ private fun TargetCard(ex: Exercise, entry: ExerciseEntry, deload: Boolean) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(" lb  ×  ", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
-                Text("${t.reps}", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("$current", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
+            SetTargets(live, entry)
             val detail = when (ex.progression) {
                 ProgressionType.DOUBLE_RIR ->
                     "${entry.plannedSets} sets · range ${ex.minReps}–${ex.maxReps} · stop with ${if (deload) "3+" else "1–2"} reps left"
@@ -297,6 +301,40 @@ private fun TargetCard(ex: Exercise, entry: ExerciseEntry, deload: Boolean) {
             Spacer(Modifier.height(4.dp))
             Text(t.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
         }
+    }
+}
+
+/** One cell per set: done sets show what you got, the current set is highlighted, later sets show live targets. */
+@Composable
+private fun SetTargets(live: List<Int>, entry: ExerciseEntry) {
+    val planned = entry.target.planFor(live.size)
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+        live.forEachIndexed { i, target ->
+            val done = entry.sets.getOrNull(i)
+            val isCurrent = i == entry.sets.size
+            val color = MaterialTheme.colorScheme.onPrimaryContainer
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Set ${i + 1}", style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.7f))
+                Text(
+                    when {
+                        done != null -> "${done.reps}" + if (done.reps >= planned[i]) " ✓" else "/${planned[i]}"
+                        target < planned[i] -> "$target↓"
+                        target > planned[i] -> "$target↑"
+                        else -> "$target"
+                    },
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                    color = if (done != null) color.copy(alpha = 0.7f) else color,
+                    style = if (isCurrent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+    if (live.drop(entry.sets.size).zip(planned.drop(entry.sets.size)).any { (a, b) -> a != b }) {
+        Text(
+            "Adjusted to today's sets (plan was ${planned.joinToString("/")})",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+        )
     }
 }
 
@@ -311,7 +349,10 @@ private fun SetLogger(
 ) {
     val defaultWeight = entry.sets.lastOrNull()?.weight ?: entry.target.weight
     var weight by remember(key) { mutableStateOf(defaultWeight?.let { fmt(it) } ?: "") }
-    var reps by remember(key, entry.target.reps) { mutableStateOf(entry.target.reps.toString()) }
+    val live = Progression.livePlan(entry.target, entry.plannedSets, entry.sets)
+    val liveReps = live[minOf(entry.sets.size, live.lastIndex)]
+    // Re-prefill reps for each new set with its (possibly adjusted) target.
+    var reps by remember(key, entry.sets.size, liveReps) { mutableStateOf(liveReps.toString()) }
     var rir by remember(key, entry.sets.size) { mutableStateOf<Int?>(null) }
     var deleteIndex by remember { mutableStateOf<Int?>(null) }
     val usesRir = ex.progression == ProgressionType.DOUBLE_RIR
