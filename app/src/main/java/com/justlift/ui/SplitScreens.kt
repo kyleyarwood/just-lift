@@ -101,7 +101,7 @@ fun SplitEditScreen(data: AppData, vm: AppViewModel, splitId: String?, onBack: (
             if (splitId != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete split") }
             TextButton(
                 enabled = split.name.isNotBlank(),
-                onClick = { vm.upsertSplit(split.copy(deloadEveryWeeks = deloadEvery)); onBack() },
+                onClick = { vm.upsertSplit(split.copy(deloadEveryWeeks = deloadText.toIntOrNull()?.takeIf { it >= 2 })); onBack() },
             ) { Text("Save") }
         },
     ) { mod ->

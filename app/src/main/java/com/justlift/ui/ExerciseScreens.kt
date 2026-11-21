@@ -97,13 +97,15 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
         ProgressionType.LINEAR -> (linearReps.toIntOrNull() ?: 0) > 0
     }
 
+    // Reads the field state at click time. (Don't pass this as `::save`: Compose memoizes function
+    // references without tracking what the local function captures, which saved a stale rep range.)
     fun save() {
         vm.upsertExercise(
             original.copy(
                 name = name.trim(),
                 progression = type,
-                minReps = min ?: original.minReps,
-                maxReps = max ?: original.maxReps,
+                minReps = minReps.toIntOrNull() ?: original.minReps,
+                maxReps = maxReps.toIntOrNull() ?: original.maxReps,
                 linearReps = linearReps.toIntOrNull() ?: original.linearReps,
                 increment = increment.toDoubleOrNull() ?: original.increment,
                 startingWeight = start.toDoubleOrNull(),
@@ -119,7 +121,7 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
         onBack = onBack,
         actions = {
             if (exerciseId != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete") }
-            TextButton(onClick = ::save, enabled = valid) { Text("Save") }
+            TextButton(onClick = { save() }, enabled = valid) { Text("Save") }
         },
     ) { mod ->
         Column(
