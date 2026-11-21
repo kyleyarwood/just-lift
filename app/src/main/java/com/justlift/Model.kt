@@ -36,6 +36,8 @@ data class Exercise(
      * in different workouts (e.g. overhead press after two other presses vs. after one).
      */
     val separateTargetsPerDay: Boolean = false,
+    val primaryMuscle: Muscle? = null,
+    val secondaryMuscles: List<Muscle> = emptyList(),
 )
 
 @Serializable

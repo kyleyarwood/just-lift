@@ -22,6 +22,7 @@ import com.justlift.ui.HistoryScreen
 import com.justlift.ui.HomeScreen
 import com.justlift.ui.JustLiftTheme
 import com.justlift.ui.PreviewScreen
+import com.justlift.ui.VolumeScreen
 import com.justlift.ui.SessionDetailScreen
 import com.justlift.ui.SplitEditScreen
 import com.justlift.ui.SplitsScreen
@@ -39,6 +40,7 @@ sealed interface Screen {
     data object Workout : Screen
     data class Preview(val dayIndex: Int) : Screen
     data object History : Screen
+    data object Volume : Screen
     data class SessionDetail(val id: String) : Screen
 }
 
@@ -89,6 +91,7 @@ private fun App(vm: AppViewModel = viewModel()) {
             onSplits = { go(Screen.Splits) },
             onExercises = { go(Screen.Exercises) },
             onHistory = { go(Screen.History) },
+            onVolume = { go(Screen.Volume) },
             onExport = {
                 val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 exportLauncher.launch("justlift-backup-$stamp.json")
@@ -97,13 +100,14 @@ private fun App(vm: AppViewModel = viewModel()) {
         )
         Screen.Splits -> SplitsScreen(data, vm, onBack = ::back, onEdit = { go(Screen.SplitEdit(it)) })
         is Screen.SplitEdit -> SplitEditScreen(data, vm, screen.id, onBack = ::back)
-        Screen.Exercises -> ExercisesScreen(data, onBack = ::back, onEdit = { go(Screen.ExerciseEdit(it)) })
+        Screen.Exercises -> ExercisesScreen(data, vm, onBack = ::back, onEdit = { go(Screen.ExerciseEdit(it)) })
         is Screen.ExerciseEdit -> ExerciseEditScreen(data, vm, screen.id, onBack = ::back)
         Screen.Workout -> WorkoutScreen(data, vm, onBack = ::back)
         is Screen.Preview -> PreviewScreen(data, vm, screen.dayIndex, onBack = ::back, onStarted = {
             back()
             go(Screen.Workout)
         })
+        Screen.Volume -> VolumeScreen(data, onBack = ::back, onExercises = { go(Screen.Exercises) })
         Screen.History -> HistoryScreen(data, onBack = ::back, onOpen = { go(Screen.SessionDetail(it)) })
         is Screen.SessionDetail -> SessionDetailScreen(data, vm, screen.id, onBack = ::back)
     }

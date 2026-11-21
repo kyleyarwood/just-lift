@@ -36,6 +36,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /** Tag every exercise that has no muscles yet with a guess from its name. */
+    fun autoFillMuscles() = update { d -> d.copy(exercises = d.exercises.map(MuscleGuess::fillMissing)) }
+
     fun deleteExercise(id: String) = update { d ->
         d.copy(
             exercises = d.exercises.filter { it.id != id }.map { it.copy(alternateIds = it.alternateIds - id) },

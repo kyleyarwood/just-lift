@@ -92,6 +92,6 @@ object Templates {
                 ),
             ),
         )
-        return ex.values.toList() to split
+        return ex.values.map(MuscleGuess::fillMissing) to split
     }
 }

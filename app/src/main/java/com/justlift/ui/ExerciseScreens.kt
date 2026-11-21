@@ -22,10 +22,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
+import androidx.compose.material3.FilterChip
+import com.justlift.Muscle
+import com.justlift.MuscleGuess
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,14 +59,29 @@ fun exerciseSummary(ex: Exercise): String {
 }
 
 @Composable
-fun ExercisesScreen(data: AppData, onBack: () -> Unit, onEdit: (String?) -> Unit) {
+fun ExercisesScreen(data: AppData, vm: AppViewModel, onBack: () -> Unit, onEdit: (String?) -> Unit) {
     ScreenScaffold("Exercises", onBack) { mod ->
         Box(mod.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                val untagged = data.exercises.count { it.primaryMuscle == null }
+                if (untagged > 0) {
+                    item {
+                        OutlinedButton(onClick = { vm.autoFillMuscles() }, Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Text("Guess muscles for $untagged untagged exercise" + if (untagged == 1) "" else "s")
+                        }
+                    }
+                }
                 items(data.exercises.sortedBy { it.name.lowercase() }, key = { it.id }) { ex ->
                     Column(Modifier.fillMaxWidth().clickable { onEdit(ex.id) }.padding(vertical = 12.dp)) {
                         Text(ex.name, style = MaterialTheme.typography.bodyLarge)
                         Text(exerciseSummary(ex), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            ex.primaryMuscle?.let { p ->
+                                p.label + if (ex.secondaryMuscles.isNotEmpty()) " + " + ex.secondaryMuscles.joinToString { it.label } else ""
+                            } ?: "No muscles set",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     HorizontalDivider()
                 }
@@ -89,6 +108,8 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
     var rest by remember { mutableStateOf(original.restSeconds.toString()) }
     var alternates by remember { mutableStateOf(original.alternateIds) }
     var perDay by remember { mutableStateOf(original.separateTargetsPerDay) }
+    var primary by remember { mutableStateOf(original.primaryMuscle) }
+    var secondary by remember { mutableStateOf(original.secondaryMuscles) }
     var picking by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -114,6 +135,8 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
                 restSeconds = rest.toIntOrNull() ?: original.restSeconds,
                 alternateIds = alternates,
                 separateTargetsPerDay = perDay,
+                primaryMuscle = primary,
+                secondaryMuscles = secondary - setOfNotNull(primary),
             ),
         )
         onBack()
@@ -186,6 +209,34 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
                     )
                 }
                 Switch(checked = perDay, onCheckedChange = { perDay = it })
+            }
+
+            SectionLabel("Primary muscle")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Muscle.entries.forEach { m ->
+                    FilterChip(
+                        selected = primary == m,
+                        onClick = { primary = if (primary == m) null else m; secondary = secondary - m },
+                        label = { Text(m.label) },
+                    )
+                }
+            }
+            SectionLabel("Secondary muscles (count as half a set)")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Muscle.entries.filter { it != primary }.forEach { m ->
+                    FilterChip(
+                        selected = m in secondary,
+                        onClick = { secondary = if (m in secondary) secondary - m else secondary + m },
+                        label = { Text(m.label) },
+                    )
+                }
+            }
+            if (primary == null && name.isNotBlank()) {
+                MuscleGuess.guess(name)?.let { (p, s) ->
+                    TextButton(onClick = { primary = p; secondary = s }) {
+                        Text("Suggest: ${p.label}" + if (s.isNotEmpty()) " + ${s.joinToString { it.label }}" else "")
+                    }
+                }
             }
 
             SectionLabel("Alternates (for when the equipment's taken)")

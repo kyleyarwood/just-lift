@@ -48,6 +48,7 @@ fun HomeScreen(
     onSplits: () -> Unit,
     onExercises: () -> Unit,
     onHistory: () -> Unit,
+    onVolume: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
 ) {
@@ -134,7 +135,10 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onSplits, Modifier.weight(1f)) { Text("Splits") }
                 OutlinedButton(onClick = onExercises, Modifier.weight(1f)) { Text("Exercises") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onHistory, Modifier.weight(1f)) { Text("History") }
+                OutlinedButton(onClick = onVolume, Modifier.weight(1f)) { Text("Weekly volume") }
             }
 
             val last = data.sessions.lastOrNull()
