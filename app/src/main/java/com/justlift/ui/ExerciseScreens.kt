@@ -28,6 +28,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.filled.Check
 import com.justlift.Muscle
 import com.justlift.MuscleGuess
 import androidx.compose.material3.Text
@@ -49,6 +51,21 @@ import com.justlift.AppViewModel
 import com.justlift.Exercise
 import com.justlift.ProgressionType
 import com.justlift.fmt
+
+@Composable
+private fun MuscleChip(muscle: Muscle, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(muscle.label) },
+        leadingIcon = if (selected) ({ Icon(Icons.Default.Check, null) }) else null,
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    )
+}
 
 fun exerciseSummary(ex: Exercise): String {
     val reps = when (ex.progression) {
@@ -214,21 +231,13 @@ fun ExerciseEditScreen(data: AppData, vm: AppViewModel, exerciseId: String?, onB
             SectionLabel("Primary muscle")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Muscle.entries.forEach { m ->
-                    FilterChip(
-                        selected = primary == m,
-                        onClick = { primary = if (primary == m) null else m; secondary = secondary - m },
-                        label = { Text(m.label) },
-                    )
+                    MuscleChip(m, primary == m) { primary = if (primary == m) null else m; secondary = secondary - m }
                 }
             }
             SectionLabel("Secondary muscles (count as half a set)")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Muscle.entries.filter { it != primary }.forEach { m ->
-                    FilterChip(
-                        selected = m in secondary,
-                        onClick = { secondary = if (m in secondary) secondary - m else secondary + m },
-                        label = { Text(m.label) },
-                    )
+                    MuscleChip(m, m in secondary) { secondary = if (m in secondary) secondary - m else secondary + m }
                 }
             }
             if (primary == null && name.isNotBlank()) {

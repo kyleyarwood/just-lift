@@ -5,6 +5,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
@@ -58,5 +60,22 @@ class ExerciseEditTest {
         compose.waitForIdle()
 
         assertEquals(true, vm.data.value.exercise("ohp")!!.separateTargetsPerDay)
+    }
+
+    @Test fun editedMusclesAreSaved() {
+        vm.upsertExercise(Exercise(id = "bench", name = "Bench", primaryMuscle = Muscle.CHEST, secondaryMuscles = listOf(Muscle.TRICEPS)))
+        compose.setContent {
+            val data by vm.data.collectAsState()
+            ExerciseEditScreen(data, vm, "bench", onBack = {})
+        }
+        // Secondary chips come after the primary ones, so the last "Side delts"/"Triceps" nodes are secondary.
+        compose.onAllNodesWithText("Side delts").onLast().performScrollTo().performClick()
+        compose.onAllNodesWithText("Triceps").onLast().performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+
+        val saved = vm.data.value.exercise("bench")!!
+        assertEquals(Muscle.CHEST, saved.primaryMuscle)
+        assertEquals(listOf(Muscle.SIDE_DELTS), saved.secondaryMuscles)
     }
 }
